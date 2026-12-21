@@ -30,6 +30,7 @@ function initApp() {
   try { initFinalStyleView(); } catch (e) { console.error("Final Style init error:", e); }
   try { initContractorsView(); } catch (e) { console.error("Contractors init error:", e); }
   try { initPaymentSheetView(); } catch (e) { console.error("Payment Sheet init error:", e); }
+  try { initExcelRemarksFilterController(); } catch (e) { console.error("Remarks Filter init error:", e); }
   try { initContractorWagesView(); } catch (e) { console.error("Contractor Wages init error:", e); }
   try { initWorkDistributionView(); } catch (e) { console.error("Work Distribution init error:", e); }
   try { initNeonSyncView(); } catch (e) { console.error("Neon Sync init error:", e); }
@@ -3494,6 +3495,516 @@ function exportDesignerSamplesToCSV() {
 // 2) Received styles with 0 pcs stock dispatch challan yet
 // 3) Manually added pending styles
 // -------------------------------------------------------------
+// ====================================================================
+// SHARED PERIOD MATCHING & EXCEL-STYLE REMARKS FILTER CONTROLLER
+// ====================================================================
+function doesPaymentPeriodMatch(itemPeriodRaw, activePeriodRaw) {
+  const activePeriod = String(activePeriodRaw || "").trim().toLowerCase();
+  if (!activePeriod || activePeriod === "all") return true;
+  const itemPeriod = String(itemPeriodRaw || "").trim().toLowerCase();
+  if (!itemPeriod) return false;
+  if (itemPeriod === activePeriod) return true;
+
+  // Split ONLY on " to " or spaced dash (" - " / en-dash / em-dash),
+  // NOT on hyphens inside dates like "11-NOV-2026" vs "11-DEC-2026".
+  const splitPeriodParts = (str) => str
+    .split(/\s+(?:to|[-–—])\s+/i)
+    .map(part => part.replace(/[^0-9a-z]/gi, ""))
+    .filter(Boolean);
+
+  const itemParts = splitPeriodParts(itemPeriod);
+  const activeParts = splitPeriodParts(activePeriod);
+  if (itemParts.length >= 2 && activeParts.length >= 2) {
+    return itemParts[0] === activeParts[0] && itemParts[1] === activeParts[1];
+  }
+  if (itemParts.length >= 1 && activeParts.length >= 1) {
+    return itemParts[0] === activeParts[0];
+  }
+  return false;
+}
+window.doesPaymentPeriodMatch = doesPaymentPeriodMatch;
+
+const EXCEL_REMARKS_BLANK_KEY = "__BLANK__";
+const excelRemarksFilterState = {
+  pending: { active: false, selected: new Set() },
+  payment: { active: false, selected: new Set() }
+};
+const excelRemarksPopoverState = {
+  initialized: false,
+  isOpen: false,
+  tableKey: null,
+  anchorEl: null,
+  allOptions: [],
+  draftSelected: new Set(),
+  preSearchDraft: null,
+  searchTerm: ""
+};
+
+function normalizeExcelRemarkKey(val) {
+  const clean = String(val ?? "").trim();
+  return clean ? clean.toLowerCase() : EXCEL_REMARKS_BLANK_KEY;
+}
+
+function isExcelRemarksFilterActive(tableKey) {
+  const st = excelRemarksFilterState[tableKey];
+  return Boolean(st && st.active);
+}
+
+function matchesExcelRemarksFilter(tableKey, rawVal) {
+  const st = excelRemarksFilterState[tableKey];
+  if (!st || !st.active) return true;
+  return st.selected.has(normalizeExcelRemarkKey(rawVal));
+}
+
+function getPaymentSheetBaseRows(ignoreRemarks = false) {
+  const query = (document.getElementById("payment-search-input")?.value || "").trim();
+  const channelFilter = document.getElementById("filter-payment-channel")?.value || "";
+  const statusFilter = document.getElementById("filter-payment-status")?.value || "";
+  const contractorFilter = (document.getElementById("filter-payment-contractor")?.value || "").toLowerCase().trim();
+  const periodFilter = getActiveRateApprovalPeriod() || "11-SEP-2026 TO 25-SEP-2026";
+  const list = (window.db && window.db.getPaymentSheets) ? window.db.getPaymentSheets() : [];
+
+  const targetPeriodItems = (periodFilter && periodFilter !== "all")
+    ? list.filter(item => doesPaymentPeriodMatch(item.period, periodFilter))
+    : list;
+
+  const sourceItems = query ? list : targetPeriodItems;
+
+  return sourceItems.filter(item => {
+    const qMatch = matchesMultiStyleSearch(query, [
+      item.style_code,
+      item.contractor_name,
+      item.working || item.category,
+      item.remarks_1 || item.remarks,
+      item.remarks_2 || item.status_remarks,
+      item.target_floor,
+      item.period
+    ]);
+    const cMatch = !channelFilter || item.payment_channel === channelFilter;
+    let sMatch = true;
+    const rem2 = (item.remarks_2 || item.status_remarks || item.status || "").toLowerCase();
+    const totBal = item.total_balance != null ? item.total_balance : 0;
+    if (statusFilter === "close") sMatch = rem2.includes("close") || totBal === 0;
+    else if (statusFilter === "deduction") sMatch = rem2.includes("deduction");
+    else if (statusFilter === "balance") sMatch = totBal > 0;
+    const contMatch = !contractorFilter || (item.contractor_name || "").toLowerCase() === contractorFilter;
+    const remMatch = ignoreRemarks || matchesExcelRemarksFilter("payment", item.remarks_1 || item.remarks || "");
+    return qMatch && cMatch && sMatch && contMatch && remMatch;
+  });
+}
+
+function buildExcelRemarksOptions(tableKey) {
+  let rows = [];
+  let getVal = () => "";
+  if (tableKey === "pending") {
+    rows = getFilteredPendingStyles(undefined, { ignoreRemarks: true }).list;
+    getVal = (r) => r.remarks || "";
+  } else if (tableKey === "payment") {
+    rows = getPaymentSheetBaseRows(true);
+    getVal = (r) => r.remarks_1 || r.remarks || "";
+  }
+
+  const map = new Map();
+  let blankCount = 0;
+
+  rows.forEach(row => {
+    const raw = String(getVal(row) ?? "").trim();
+    if (!raw) {
+      blankCount += 1;
+      return;
+    }
+    const key = raw.toLowerCase();
+    let entry = map.get(key);
+    if (!entry) {
+      entry = { key, count: 0, labelCounts: new Map(), label: raw, isBlank: false };
+      map.set(key, entry);
+    }
+    entry.count += 1;
+    const prevLblCount = entry.labelCounts.get(raw) || 0;
+    const nextLblCount = prevLblCount + 1;
+    entry.labelCounts.set(raw, nextLblCount);
+    if (nextLblCount > (entry.labelCounts.get(entry.label) || 0)) {
+      entry.label = raw;
+    }
+  });
+
+  const options = Array.from(map.values())
+    .map(({ key, label, count }) => ({ key, label, count, isBlank: false }))
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" }));
+
+  if (blankCount > 0) {
+    options.push({
+      key: EXCEL_REMARKS_BLANK_KEY,
+      label: "(Blanks)",
+      count: blankCount,
+      isBlank: true
+    });
+  }
+  return options;
+}
+
+function getExcelRemarksSummaryText(tableKey) {
+  const st = excelRemarksFilterState[tableKey];
+  if (!st || !st.active) return "";
+  const allOptions = buildExcelRemarksOptions(tableKey);
+  const labelMap = new Map(allOptions.map(o => [o.key, o.label]));
+  const labels = Array.from(st.selected).map(k =>
+    labelMap.get(k) || (k === EXCEL_REMARKS_BLANK_KEY ? "(Blanks)" : k)
+  );
+  if (labels.length === 1) return labels[0];
+  return `${labels.length} selected`;
+}
+
+function updateExcelRemarksFilterButtons() {
+  const configs = [
+    { key: "pending", btnId: "btn-ps-remarks-filter", lblId: "lbl-ps-remarks-filter" },
+    { key: "payment", btnId: "btn-payment-remarks-filter", lblId: "lbl-payment-remarks-filter" }
+  ];
+
+  configs.forEach(({ key, btnId, lblId }) => {
+    const st = excelRemarksFilterState[key];
+    const active = Boolean(st && st.active);
+    const btn = document.getElementById(btnId);
+    const lbl = document.getElementById(lblId);
+
+    let fullTooltip = "Remarks filter (Excel style) — wahi values show hongi jo Remarks me type ki gayi hain";
+    let displayLabel = "All Remarks";
+
+    if (active) {
+      const options = buildExcelRemarksOptions(key);
+      const labelMap = new Map(options.map(o => [o.key, o.label]));
+      const chosenLabels = Array.from(st.selected).map(k =>
+        labelMap.get(k) || (k === EXCEL_REMARKS_BLANK_KEY ? "(Blanks)" : k)
+      );
+      displayLabel = chosenLabels.length === 1 ? chosenLabels[0] : `Remarks (${chosenLabels.length})`;
+      fullTooltip = `Filtered Remarks: ${chosenLabels.join(", ")}`;
+    }
+
+    if (lbl) lbl.textContent = displayLabel;
+    if (btn) {
+      btn.classList.toggle("has-multi-active", active);
+      btn.title = fullTooltip;
+    }
+
+    document.querySelectorAll(`.th-excel-filter-btn[data-remarks-filter-table="${key}"]`).forEach(thBtn => {
+      thBtn.classList.toggle("is-active", active);
+      thBtn.title = active ? fullTooltip : "Filter Remarks (Excel-style)";
+    });
+  });
+}
+window.updateExcelRemarksFilterButtons = updateExcelRemarksFilterButtons;
+
+function clearExcelRemarksFilter(tableKey, shouldRender = true) {
+  const st = excelRemarksFilterState[tableKey];
+  if (!st) return;
+  st.active = false;
+  st.selected.clear();
+  updateExcelRemarksFilterButtons();
+  if (shouldRender) {
+    if (tableKey === "pending") renderPendingStylesView();
+    else if (tableKey === "payment") renderPaymentSheet();
+  }
+}
+window.clearExcelRemarksFilter = clearExcelRemarksFilter;
+
+function clearAllPaymentFilters() {
+  const s = document.getElementById("payment-search-input");
+  const ch = document.getElementById("filter-payment-channel");
+  const st = document.getElementById("filter-payment-status");
+  const ct = document.getElementById("filter-payment-contractor");
+  if (s) s.value = "";
+  if (ch) ch.value = "";
+  if (st) st.value = "";
+  if (ct) ct.value = "";
+  clearExcelRemarksFilter("payment", false);
+  if (typeof updateAddRowContractorBtnLabel === "function") updateAddRowContractorBtnLabel();
+  renderPaymentSheet();
+}
+window.clearAllPaymentFilters = clearAllPaymentFilters;
+
+function getVisibleExcelRemarksOptions() {
+  const q = excelRemarksPopoverState.searchTerm.trim().toLowerCase();
+  if (!q) return excelRemarksPopoverState.allOptions;
+  return excelRemarksPopoverState.allOptions.filter(opt => opt.label.toLowerCase().includes(q));
+}
+
+function positionExcelRemarksPopover() {
+  const popover = document.getElementById("excel-remarks-filter-popover");
+  const anchor = excelRemarksPopoverState.anchorEl;
+  if (!popover || !anchor || !excelRemarksPopoverState.isOpen) return;
+
+  const rect = anchor.getBoundingClientRect();
+  const popWidth = Math.min(310, window.innerWidth - 16);
+  popover.style.width = `${popWidth}px`;
+
+  // Measure height after making visible
+  const popHeight = popover.offsetHeight || 360;
+  let left = rect.left;
+  if (left + popWidth > window.innerWidth - 8) {
+    left = window.innerWidth - popWidth - 8;
+  }
+  if (left < 8) left = 8;
+
+  let top = rect.bottom + 6;
+  if (top + popHeight > window.innerHeight - 8 && rect.top - popHeight - 6 > 8) {
+    top = rect.top - popHeight - 6;
+  } else if (top + popHeight > window.innerHeight - 8) {
+    top = Math.max(8, window.innerHeight - popHeight - 8);
+  }
+
+  popover.style.left = `${Math.round(left)}px`;
+  popover.style.top = `${Math.round(top)}px`;
+}
+
+function updateExcelRemarksPopoverFooter() {
+  const selectAllEl = document.getElementById("erf-select-all");
+  const selectAllLbl = document.getElementById("erf-select-all-label");
+  const totalCountEl = document.getElementById("erf-total-count");
+  const applyBtn = document.getElementById("erf-btn-apply");
+
+  const visible = getVisibleExcelRemarksOptions();
+  const isSearching = Boolean(excelRemarksPopoverState.searchTerm.trim());
+  const checkedVisibleCount = visible.filter(o => excelRemarksPopoverState.draftSelected.has(o.key)).length;
+  const totalRowCount = visible.reduce((sum, o) => sum + o.count, 0);
+
+  if (selectAllLbl) {
+    selectAllLbl.textContent = isSearching ? "(Select All Search Results)" : "(Select All)";
+  }
+  if (totalCountEl) {
+    totalCountEl.textContent = String(totalRowCount);
+  }
+  if (selectAllEl) {
+    if (visible.length === 0) {
+      selectAllEl.checked = false;
+      selectAllEl.indeterminate = false;
+      selectAllEl.disabled = true;
+    } else {
+      selectAllEl.disabled = false;
+      selectAllEl.checked = checkedVisibleCount === visible.length;
+      selectAllEl.indeterminate = checkedVisibleCount > 0 && checkedVisibleCount < visible.length;
+    }
+  }
+  if (applyBtn) {
+    const canApply = isSearching
+      ? checkedVisibleCount > 0
+      : excelRemarksPopoverState.draftSelected.size > 0 || excelRemarksPopoverState.allOptions.length === 0;
+    applyBtn.disabled = !canApply;
+  }
+}
+
+function renderExcelRemarksPopoverList() {
+  const listEl = document.getElementById("erf-options-list");
+  if (!listEl) return;
+
+  const visible = getVisibleExcelRemarksOptions();
+  if (visible.length === 0) {
+    listEl.innerHTML = `<div class="erf-empty-msg">${excelRemarksPopoverState.allOptions.length === 0 ? "Is table mein abhi koi entries nahi hain." : "Koi matching remark value nahi mili."}</div>`;
+    updateExcelRemarksPopoverFooter();
+    return;
+  }
+
+  listEl.innerHTML = visible.map(opt => {
+    const checked = excelRemarksPopoverState.draftSelected.has(opt.key) ? "checked" : "";
+    const rowCls = opt.isBlank ? "erf-option-row is-blank" : "erf-option-row";
+    return `
+      <label class="${rowCls}" title="${escapeHtml(opt.label)}">
+        <input type="checkbox" class="erf-option-cb" data-key="${escapeHtml(opt.key)}" ${checked}>
+        <span class="erf-option-text">${escapeHtml(opt.label)}</span>
+        <span class="erf-meta-count">${opt.count}</span>
+      </label>
+    `;
+  }).join("");
+
+  listEl.querySelectorAll(".erf-option-cb").forEach(cb => {
+    cb.addEventListener("change", () => {
+      const k = cb.dataset.key;
+      if (cb.checked) excelRemarksPopoverState.draftSelected.add(k);
+      else excelRemarksPopoverState.draftSelected.delete(k);
+      updateExcelRemarksPopoverFooter();
+    });
+  });
+
+  updateExcelRemarksPopoverFooter();
+}
+
+function closeExcelRemarksFilter() {
+  const popover = document.getElementById("excel-remarks-filter-popover");
+  if (popover) popover.style.display = "none";
+  excelRemarksPopoverState.isOpen = false;
+  excelRemarksPopoverState.tableKey = null;
+  excelRemarksPopoverState.anchorEl = null;
+  excelRemarksPopoverState.preSearchDraft = null;
+  excelRemarksPopoverState.searchTerm = "";
+}
+
+function applyExcelRemarksFilterFromPopover() {
+  const tableKey = excelRemarksPopoverState.tableKey;
+  if (!tableKey || !excelRemarksFilterState[tableKey]) {
+    closeExcelRemarksFilter();
+    return;
+  }
+
+  const allOptions = excelRemarksPopoverState.allOptions;
+  const allKeys = new Set(allOptions.map(o => o.key));
+  const isSearching = Boolean(excelRemarksPopoverState.searchTerm.trim());
+  const visible = getVisibleExcelRemarksOptions();
+
+  const chosenKeys = isSearching
+    ? visible.filter(o => excelRemarksPopoverState.draftSelected.has(o.key)).map(o => o.key)
+    : Array.from(excelRemarksPopoverState.draftSelected).filter(k => allKeys.has(k));
+
+  if (allOptions.length > 0 && chosenKeys.length === 0) return;
+
+  const st = excelRemarksFilterState[tableKey];
+  if (allOptions.length === 0 || chosenKeys.length === allOptions.length) {
+    st.active = false;
+    st.selected.clear();
+  } else {
+    st.active = true;
+    st.selected = new Set(chosenKeys);
+  }
+
+  closeExcelRemarksFilter();
+  updateExcelRemarksFilterButtons();
+  if (tableKey === "pending") renderPendingStylesView();
+  else if (tableKey === "payment") renderPaymentSheet();
+}
+
+function openExcelRemarksFilter(tableKey, anchorEl) {
+  initExcelRemarksFilterController();
+  const popover = document.getElementById("excel-remarks-filter-popover");
+  if (!popover || !anchorEl || !excelRemarksFilterState[tableKey]) return;
+
+  // Toggle close if clicking the same active trigger
+  if (excelRemarksPopoverState.isOpen && excelRemarksPopoverState.tableKey === tableKey && excelRemarksPopoverState.anchorEl === anchorEl) {
+    closeExcelRemarksFilter();
+    return;
+  }
+
+  const allOptions = buildExcelRemarksOptions(tableKey);
+  const st = excelRemarksFilterState[tableKey];
+  const draft = new Set();
+  if (st.active) {
+    allOptions.forEach(opt => {
+      if (st.selected.has(opt.key)) draft.add(opt.key);
+    });
+  } else {
+    allOptions.forEach(opt => draft.add(opt.key));
+  }
+
+  excelRemarksPopoverState.isOpen = true;
+  excelRemarksPopoverState.tableKey = tableKey;
+  excelRemarksPopoverState.anchorEl = anchorEl;
+  excelRemarksPopoverState.allOptions = allOptions;
+  excelRemarksPopoverState.draftSelected = draft;
+  excelRemarksPopoverState.preSearchDraft = null;
+  excelRemarksPopoverState.searchTerm = "";
+
+  const titleEl = document.getElementById("erf-title");
+  if (titleEl) {
+    titleEl.textContent = tableKey === "pending" ? "Filter Pending Remarks" : "Filter Payment Remarks";
+  }
+
+  const searchEl = document.getElementById("erf-search-input");
+  if (searchEl) searchEl.value = "";
+
+  const clearBtn = document.getElementById("erf-btn-clear");
+  if (clearBtn) clearBtn.style.visibility = st.active ? "visible" : "hidden";
+
+  renderExcelRemarksPopoverList();
+  popover.style.display = "flex";
+  positionExcelRemarksPopover();
+
+  setTimeout(() => {
+    if (excelRemarksPopoverState.isOpen && searchEl) searchEl.focus();
+  }, 10);
+}
+
+function initExcelRemarksFilterController() {
+  if (excelRemarksPopoverState.initialized) return;
+  const popover = document.getElementById("excel-remarks-filter-popover");
+  if (!popover) return;
+  excelRemarksPopoverState.initialized = true;
+
+  // Event delegation for both toolbar triggers and table header funnel buttons
+  document.addEventListener("click", (e) => {
+    const trigger = e.target.closest("[data-remarks-filter-table]");
+    if (trigger) {
+      e.preventDefault();
+      e.stopPropagation();
+      const tableKey = trigger.dataset.remarksFilterTable;
+      openExcelRemarksFilter(tableKey, trigger);
+      return;
+    }
+    if (excelRemarksPopoverState.isOpen && !popover.contains(e.target)) {
+      closeExcelRemarksFilter();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && excelRemarksPopoverState.isOpen) {
+      e.preventDefault();
+      closeExcelRemarksFilter();
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if (excelRemarksPopoverState.isOpen) positionExcelRemarksPopover();
+  });
+
+  const searchEl = document.getElementById("erf-search-input");
+  if (searchEl) {
+    searchEl.addEventListener("input", (e) => {
+      const nextVal = e.target.value;
+      const wasSearching = Boolean(excelRemarksPopoverState.searchTerm.trim());
+      const isNowSearching = Boolean(nextVal.trim());
+      if (!wasSearching && isNowSearching) {
+        excelRemarksPopoverState.preSearchDraft = new Set(excelRemarksPopoverState.draftSelected);
+      }
+      excelRemarksPopoverState.searchTerm = nextVal;
+      if (isNowSearching) {
+        const visible = getVisibleExcelRemarksOptions();
+        excelRemarksPopoverState.draftSelected = new Set(visible.map(o => o.key));
+      } else if (excelRemarksPopoverState.preSearchDraft) {
+        excelRemarksPopoverState.draftSelected = new Set(excelRemarksPopoverState.preSearchDraft);
+        excelRemarksPopoverState.preSearchDraft = null;
+      }
+      renderExcelRemarksPopoverList();
+    });
+    searchEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const applyBtn = document.getElementById("erf-btn-apply");
+        if (applyBtn && !applyBtn.disabled) applyExcelRemarksFilterFromPopover();
+      }
+    });
+  }
+
+  const selectAllEl = document.getElementById("erf-select-all");
+  if (selectAllEl) {
+    selectAllEl.addEventListener("change", () => {
+      const visible = getVisibleExcelRemarksOptions();
+      if (selectAllEl.checked) {
+        visible.forEach(o => excelRemarksPopoverState.draftSelected.add(o.key));
+      } else {
+        visible.forEach(o => excelRemarksPopoverState.draftSelected.delete(o.key));
+      }
+      renderExcelRemarksPopoverList();
+    });
+  }
+
+  document.getElementById("erf-btn-close")?.addEventListener("click", closeExcelRemarksFilter);
+  document.getElementById("erf-btn-cancel")?.addEventListener("click", closeExcelRemarksFilter);
+  document.getElementById("erf-btn-apply")?.addEventListener("click", applyExcelRemarksFilterFromPopover);
+  document.getElementById("erf-btn-clear")?.addEventListener("click", () => {
+    const tKey = excelRemarksPopoverState.tableKey;
+    closeExcelRemarksFilter();
+    if (tKey) clearExcelRemarksFilter(tKey, true);
+  });
+
+  updateExcelRemarksFilterButtons();
+}
+
 function initPendingStylesView() {
   const searchInput = document.getElementById("ps-search-input");
   const stageFilter = document.getElementById("filter-ps-stage");
@@ -3516,6 +4027,7 @@ function initPendingStylesView() {
       if (stageFilter) stageFilter.value = "active";
       if (catFilter) catFilter.value = "";
       if (contFilter) contFilter.value = "";
+      clearExcelRemarksFilter("pending", false);
       renderPendingStylesView();
     });
   }
@@ -3548,14 +4060,16 @@ function populatePendingContractorFilter(pipelineRows = []) {
   }
 }
 
-function getFilteredPendingStyles(searchOverride = undefined) {
+function getFilteredPendingStyles(searchOverride = undefined, options = {}) {
+  const ignoreRemarks = Boolean(options && options.ignoreRemarks);
   const searchQuery = searchOverride !== undefined
     ? String(searchOverride || "").trim()
     : (document.getElementById("ps-search-input")?.value || "").trim();
   const stageVal = document.getElementById("filter-ps-stage")?.value || "active";
   const catVal = (document.getElementById("filter-ps-category")?.value || "").toLowerCase().trim();
   const contVal = (document.getElementById("filter-ps-contractor")?.value || "").toLowerCase().trim();
-  const isFilterActive = Boolean(searchQuery || (stageVal && stageVal !== "active") || catVal || contVal);
+  const remFilterActive = !ignoreRemarks && isExcelRemarksFilterActive("pending");
+  const isFilterActive = Boolean(searchQuery || (stageVal && stageVal !== "active") || catVal || contVal || isExcelRemarksFilterActive("pending"));
 
   const allRows = (window.db && typeof window.db.getPendingStylesPipeline === "function")
     ? window.db.getPendingStylesPipeline()
@@ -3586,8 +4100,9 @@ function getFilteredPendingStyles(searchOverride = undefined) {
 
     const catMatch = !catVal || (item.category || "").toLowerCase() === catVal;
     const contMatch = !contVal || (item.contractor_name || "").toLowerCase().includes(contVal);
+    const remMatch = !remFilterActive || matchesExcelRemarksFilter("pending", item.remarks || "");
 
-    return qMatch && catMatch && contMatch;
+    return qMatch && catMatch && contMatch && remMatch;
   });
 
   if (typeof updateMultiStyleButtonBadges === "function" && searchOverride === undefined) {
@@ -3630,6 +4145,7 @@ function renderPendingStylesView() {
 
   const { list, allRows, isFilterActive } = getFilteredPendingStyles();
   populatePendingContractorFilter(allRows);
+  updateExcelRemarksFilterButtons();
 
   const activeItems = allRows.filter(r => !r.is_resolved && r.stage !== "resolved");
   const notRecItems = activeItems.filter(r => r.stage === "not_received");
@@ -11463,16 +11979,7 @@ function renderPaymentSheet() {
 
   // Calculate entries specifically for the active period (or all if "all" is selected)
   const targetPeriodItems = (periodFilter && periodFilter !== "all")
-    ? list.filter(item => {
-      const itemPeriod = (item.period || "").trim().toLowerCase();
-      const activePeriod = periodFilter.trim().toLowerCase();
-      if (itemPeriod === activePeriod) return true;
-      // Match if start dates match (e.g. "11-nov-2026" matches "11-nov-2026 to 25-nov-2026")
-      const itemStart = itemPeriod.split(/\s*(?:to|-)\s*/i)[0].replace(/[^0-9a-z]/gi, '');
-      const activeStart = activePeriod.split(/\s*(?:to|-)\s*/i)[0].replace(/[^0-9a-z]/gi, '');
-      if (itemStart && activeStart && itemStart === activeStart) return true;
-      return false;
-    })
+    ? list.filter(item => doesPaymentPeriodMatch(item.period, periodFilter))
     : list;
 
   // When searching, search across ALL sheets and periods; otherwise view active period sheet
@@ -11519,8 +12026,13 @@ function renderPaymentSheet() {
   const badgePayment = document.getElementById("badge-payment-count");
   if (badgePayment) badgePayment.textContent = list.length;
   updateMultiStyleButtonBadges();
+  updateExcelRemarksFilterButtons();
 
-  // Filter list for active view (sub-filters query, channel, status, contractor)
+  const remFilterActive = isExcelRemarksFilterActive("payment");
+  const isSubFilterActive = Boolean(channelFilter || statusFilter || contractorFilter || remFilterActive);
+  const isAnyFilterActive = Boolean(query || isSubFilterActive);
+
+  // Filter list for active view (sub-filters query, channel, status, contractor, remarks)
   const filtered = sourceItems.filter(item => {
     // Query match (single or comma/newline multi-style)
     const qMatch = matchesMultiStyleSearch(query, [
@@ -11547,7 +12059,10 @@ function renderPaymentSheet() {
     // Contractor filter
     const contMatch = !contractorFilter || (item.contractor_name || "").toLowerCase() === contractorFilter;
 
-    return qMatch && cMatch && sMatch && contMatch;
+    // Excel-style Remarks filter
+    const remMatch = !remFilterActive || matchesExcelRemarksFilter("payment", item.remarks_1 || item.remarks || "");
+
+    return qMatch && cMatch && sMatch && contMatch && remMatch;
   });
 
   // Sort ascending by sr_no (1, 2, 3 ...) with deterministic id tie-breaker so row 1 always shows first
@@ -11559,24 +12074,42 @@ function renderPaymentSheet() {
   // -------------------------------------------------------------
   // RENDER 1: EXCEL RATE APPROVAL TABLE
   // -------------------------------------------------------------
+  const payBadge = document.getElementById("payment-records-badge");
+  if (payBadge) {
+    if (query) {
+      payBadge.textContent = `Search results: ${filtered.length} records`;
+    } else if (isSubFilterActive) {
+      payBadge.textContent = `Filtered: ${filtered.length} of ${sourceItems.length} records`;
+    } else {
+      payBadge.textContent = `Showing all ${filtered.length} records`;
+    }
+  }
+
   if (tbodyExcel) {
     if (filtered.length === 0) {
-      const isSearchActive = !!query;
       const displayPeriod = (periodFilter && periodFilter !== "all") ? periodFilter : "All Periods";
+      const emptyTitle = query
+        ? `No rate approval / payment records match "${escapeHtml(query)}" across all time periods.`
+        : (isSubFilterActive && sourceItems.length > 0
+          ? `No matching records found for the active filters in "${escapeHtml(displayPeriod)}".`
+          : `Rate Approval Sheet for "${escapeHtml(displayPeriod)}" is empty.`);
+      const emptySub = isAnyFilterActive
+        ? "Try clearing or changing your search, remarks filter, or dropdown filters above."
+        : 'No entries have been recorded yet for this period. Click "+ New Entry" to record style rate approvals or "⚙️ Sheet Setup" to manage sheets.';
       tbodyExcel.innerHTML = `
         <tr>
           <td colspan="17" style="text-align: center; vertical-align: middle; padding: 3rem 1.5rem; color: var(--text-muted);">
             <div style="font-size: 2.2rem; margin-bottom: 0.5rem;">📋</div>
             <div style="font-weight: 700; font-size: 1.05rem; margin-bottom: 0.35rem; color: var(--text-main);">
-              ${isSearchActive ? `No rate approval / payment records match "${escapeHtml(query)}" across all time periods.` : `Rate Approval Sheet for "${escapeHtml(displayPeriod)}" is empty.`}
+              ${emptyTitle}
             </div>
             <p style="font-size: 0.85rem; margin-bottom: 1rem; color: var(--text-muted); max-width: 480px; margin-left: auto; margin-right: auto;">
-              ${isSearchActive ? "Try clearing or changing your search style name or filters above." : 'No entries have been recorded yet for this period. Click "+ New Entry" to record style rate approvals or "⚙️ Sheet Setup" to manage sheets.'}
+              ${emptySub}
             </p>
             <div style="display: flex; gap: 0.6rem; justify-content: center; align-items: center; flex-wrap: wrap;">
-              ${isSearchActive ? `
-                <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('payment-search-input').value=''; renderPaymentSheet();">
-                  ✕ Clear Search
+              ${isAnyFilterActive ? `
+                <button type="button" class="btn btn-secondary btn-sm" onclick="clearAllPaymentFilters()">
+                  ✕ Clear Filters
                 </button>
               ` : `
                 <button type="button" class="btn btn-primary btn-sm" onclick="openPaymentEntryModal(null)">
@@ -11589,18 +12122,7 @@ function renderPaymentSheet() {
       `;
       if (tfootExcel) tfootExcel.innerHTML = "";
     } else {
-      const totalFilteredCount = filtered.length;
-      const isSearchActive = Boolean(query);
       const displayList = filtered;
-
-      const payBadge = document.getElementById("payment-records-badge");
-      if (payBadge) {
-        if (isSearchActive) {
-          payBadge.textContent = `Search results: ${totalFilteredCount} records`;
-        } else {
-          payBadge.textContent = `Showing all ${totalFilteredCount} records`;
-        }
-      }
 
       let fCut = 0, fProd = 0, fDeduction = 0, fStockBal = 0, fHembBal = 0, fTotBal = 0, fCumulative = 0;
 
@@ -15679,11 +16201,12 @@ function getPrintStudioSheetData(sheetType, enabledColIds = []) {
     const channelFilter = document.getElementById("filter-payment-channel")?.value || "";
     const statusFilter = document.getElementById("filter-payment-status")?.value || "";
     const contractorFilter = (document.getElementById("filter-payment-contractor")?.value || "").toLowerCase().trim();
+    const remFilterActive = isExcelRemarksFilterActive("payment");
     let list = window.db?.getPaymentSheets ? window.db.getPaymentSheets().slice() : [];
     if (!query && activePeriod && activePeriod !== "all") {
-      list = list.filter(p => (p.period || "").trim().toLowerCase() === activePeriod.trim().toLowerCase());
+      list = list.filter(p => doesPaymentPeriodMatch(p.period, activePeriod));
     }
-    if (query || channelFilter || statusFilter || contractorFilter) {
+    if (query || channelFilter || statusFilter || contractorFilter || remFilterActive) {
       list = list.filter(item => {
         const qMatch = matchesMultiStyleSearch(query, [
           item.style_code, item.contractor_name, item.working || item.category,
@@ -15698,7 +16221,8 @@ function getPrintStudioSheetData(sheetType, enabledColIds = []) {
         else if (statusFilter === "deduction") sMatch = rem2.includes("deduction");
         else if (statusFilter === "balance") sMatch = totBal > 0;
         const contMatch = !contractorFilter || (item.contractor_name || "").toLowerCase() === contractorFilter;
-        return qMatch && cMatch && sMatch && contMatch;
+        const remMatch = !remFilterActive || matchesExcelRemarksFilter("payment", item.remarks_1 || item.remarks || "");
+        return qMatch && cMatch && sMatch && contMatch && remMatch;
       });
     }
     list.sort((a, b) =>
@@ -17335,25 +17859,19 @@ const WHATSAPP_SHEET_DEFS = {
       const contractorPageFilter = syncWithPage ? (document.getElementById("filter-payment-contractor")?.value || "").toLowerCase().trim() : "";
       const periodFilter = (typeof getActiveRateApprovalPeriod === "function" ? getActiveRateApprovalPeriod() : (document.getElementById("filter-payment-period")?.value || "")).trim();
 
+      const remFilterActive = syncWithPage && isExcelRemarksFilterActive("payment");
       const filterParts = [];
       if (query) filterParts.push(formatWhatsAppFilterSummary(query));
       if (channelFilter) filterParts.push(`Channel: ${channelFilter}`);
       if (statusFilter) filterParts.push(`Status: ${statusFilter}`);
       if (contractorPageFilter) filterParts.push(`Cont: ${contractorPageFilter}`);
+      if (remFilterActive) filterParts.push(`Remarks: ${getExcelRemarksSummaryText("payment")}`);
 
       if (!query && periodFilter && periodFilter !== "all") {
-        list = list.filter(item => {
-          const itemPeriod = (item.period || "").trim().toLowerCase();
-          const activePeriod = periodFilter.trim().toLowerCase();
-          if (itemPeriod === activePeriod) return true;
-          const itemStart = itemPeriod.split(/\s*(?:to|-)\s*/i)[0].replace(/[^0-9a-z]/gi, '');
-          const activeStart = activePeriod.split(/\s*(?:to|-)\s*/i)[0].replace(/[^0-9a-z]/gi, '');
-          if (itemStart && activeStart && itemStart === activeStart) return true;
-          return false;
-        });
+        list = list.filter(item => doesPaymentPeriodMatch(item.period, periodFilter));
       }
 
-      if (query || (syncWithPage && (channelFilter || statusFilter || contractorPageFilter))) {
+      if (query || (syncWithPage && (channelFilter || statusFilter || contractorPageFilter || remFilterActive))) {
         list = list.filter(item => {
           const qMatch = matchesMultiStyleSearch(query, [
             item.style_code,
@@ -17375,8 +17893,9 @@ const WHATSAPP_SHEET_DEFS = {
           else if (statusFilter === "balance") sMatch = totBal > 0;
 
           const contMatch = !contractorPageFilter || (item.contractor_name || "").toLowerCase() === contractorPageFilter;
+          const remMatch = !remFilterActive || matchesExcelRemarksFilter("payment", item.remarks_1 || item.remarks || "");
 
-          return qMatch && cMatch && sMatch && contMatch;
+          return qMatch && cMatch && sMatch && contMatch && remMatch;
         });
       }
 
@@ -17755,6 +18274,9 @@ const WHATSAPP_SHEET_DEFS = {
 
       const filterParts = [];
       if (waQuery) filterParts.push(formatWhatsAppFilterSummary(waQuery));
+      if (syncWithPage && isExcelRemarksFilterActive("pending")) {
+        filterParts.push(`Remarks: ${getExcelRemarksSummaryText("pending")}`);
+      }
       if (contractorFilter && contractorFilter !== "all") {
         filterParts.push(`Contractor: ${contractorFilter}`);
         list = list.filter(item => (item.contractor_name || "").toLowerCase().includes(contractorFilter.toLowerCase()));

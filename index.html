@@ -33,7 +33,7 @@
   <title>Hamza Flow - Hand Embroidery Production & Inventory SaaS</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=100">
+  <link rel="stylesheet" href="style.css?v=101">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="shortcut icon" href="icon-192.png">
 </head>
@@ -1322,7 +1322,13 @@
                 <th>CONTRACTOR</th>
                 <th style="text-align: right;">CUT ORDER</th>
                 <th style="text-align: right; background: rgba(14, 165, 233, 0.1);">RECEIVED QTY</th>
-                <th>REMARKS</th>
+                <th>
+                  <span class="th-filter-wrap">
+                    <span>REMARKS</span>
+                    <button type="button" class="th-excel-filter-btn" data-remarks-filter-table="pending"
+                      title="Filter Remarks (Excel-style)" aria-label="Filter Remarks">▾</button>
+                  </span>
+                </th>
                 <th style="width: 70px; text-align: center;">ACTION</th>
               </tr>
             </thead>
@@ -1642,7 +1648,13 @@
                 <th>ITEM</th>
                 <th style="text-align: right; background: rgba(14, 165, 233, 0.1);">QTY</th>
                 <th style="text-align: center;">STOCK STATUS</th>
-                <th>REMARKS</th>
+                <th>
+                  <span class="th-filter-wrap">
+                    <span>REMARKS</span>
+                    <button type="button" class="th-excel-filter-btn" data-remarks-filter-table="pending"
+                      title="Filter Remarks (Excel-style)" aria-label="Filter Remarks">▾</button>
+                  </span>
+                </th>
                 <th style="width: 110px; text-align: center;">ACTION</th>
               </tr>
             </thead>
@@ -2210,6 +2222,13 @@
               <option value="">All Contractors</option>
             </select>
 
+            <button type="button" class="btn-remarks-filter-trigger" id="btn-ps-remarks-filter"
+              data-remarks-filter-table="pending"
+              title="Remarks filter (Excel style) — wahi values show hongi jo Remarks me type ki gayi hain">
+              <span class="rf-label" id="lbl-ps-remarks-filter">All Remarks</span>
+              <span class="rf-caret" aria-hidden="true">▾</span>
+            </button>
+
             <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-ps-filters" title="Reset filters">
               ✕ Reset
             </button>
@@ -2257,7 +2276,13 @@
                 <th style="text-align: right;">DIST / CUT QTY</th>
                 <th style="text-align: right; background: rgba(14, 165, 233, 0.1);">RECEIVED QTY</th>
                 <th style="text-align: right; background: rgba(244, 63, 94, 0.08);">STOCK CHALLAN</th>
-                <th>REMARKS</th>
+                <th>
+                  <span class="th-filter-wrap">
+                    <span>REMARKS</span>
+                    <button type="button" class="th-excel-filter-btn" data-remarks-filter-table="pending"
+                      title="Filter Remarks (Excel-style)" aria-label="Filter Remarks">▾</button>
+                  </span>
+                </th>
                 <th style="width: 175px; text-align: center;">ACTION</th>
               </tr>
             </thead>
@@ -2521,6 +2546,13 @@
               <option value="">All Contractors</option>
             </select>
 
+            <button type="button" class="btn-remarks-filter-trigger" id="btn-payment-remarks-filter"
+              data-remarks-filter-table="payment"
+              title="Remarks filter (Excel style) — wahi values show hongi jo Remarks me type ki gayi hain">
+              <span class="rf-label" id="lbl-payment-remarks-filter">All Remarks</span>
+              <span class="rf-caret" aria-hidden="true">▾</span>
+            </button>
+
             <button type="button" class="btn btn-primary btn-sm" id="btn-add-row-for-contractor"
               style="background: linear-gradient(135deg, #059669 0%, #10b981 100%); border-color: #059669; font-weight: 700; white-space: nowrap;"
               title="Kisi bhi contractor ke styles ke paas nayi row add karein">
@@ -2577,7 +2609,13 @@
               <th style="min-width: 85px;">Carigar Rate</th>
               <th style="min-width: 85px;">Commission</th>
               <th style="min-width: 80px;">Total</th>
-              <th style="min-width: 170px;">Remarks</th>
+              <th style="min-width: 170px;">
+                <span class="th-filter-wrap">
+                  <span>Remarks</span>
+                  <button type="button" class="th-excel-filter-btn" data-remarks-filter-table="payment"
+                    title="Filter Remarks (Excel-style)" aria-label="Filter Remarks">▾</button>
+                </span>
+              </th>
               <th style="min-width: 85px;" class="header-group-bal">BALANCE FROM STOCK</th>
               <th style="min-width: 85px;" class="header-group-bal">BALANCE FROM H-EMB</th>
               <th style="min-width: 85px;" class="header-group-bal">TOTAL BALANCE</th>
@@ -6661,17 +6699,41 @@
     </div>
   </div>
 
+  <!-- Excel-Style Remarks Filter Popover (Shared for Pending Styles & Payment Sheet) -->
+  <div id="excel-remarks-filter-popover" class="excel-remarks-popover" role="dialog" aria-label="Filter Remarks" style="display: none;">
+    <div class="erf-header">
+      <span class="erf-title" id="erf-title">Filter Remarks</span>
+      <button type="button" class="erf-close-btn" id="erf-btn-close" title="Close" aria-label="Close">✕</button>
+    </div>
+    <div class="erf-search-wrap">
+      <input type="text" id="erf-search-input" class="erf-search-input" placeholder="Search remarks..." autocomplete="off">
+    </div>
+    <label class="erf-select-all-row">
+      <input type="checkbox" id="erf-select-all">
+      <span id="erf-select-all-label">(Select All)</span>
+      <span class="erf-meta-count" id="erf-total-count">0</span>
+    </label>
+    <div class="erf-options-list" id="erf-options-list"></div>
+    <div class="erf-footer">
+      <button type="button" class="btn btn-secondary btn-xs" id="erf-btn-clear">Clear Filter</button>
+      <div class="erf-footer-actions">
+        <button type="button" class="btn btn-secondary btn-xs" id="erf-btn-cancel">Cancel</button>
+        <button type="button" class="btn btn-primary btn-xs" id="erf-btn-apply">OK</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
   <!-- Scripts -->
-  <script src="data.js?v=100"></script>
-  <script src="db.js?v=100"></script>
-  <script src="app.js?v=100"></script>
+  <script src="data.js?v=101"></script>
+  <script src="db.js?v=101"></script>
+  <script src="app.js?v=101"></script>
   <script>
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=100').catch(err => {
+        navigator.serviceWorker.register('./sw.js?v=101').catch(err => {
           console.log('SW registration note:', err.message);
         });
       });
