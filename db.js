@@ -7315,6 +7315,9 @@ class DatabaseService {
     if (tabKey === "pending_styles" && cur.permissions.tabs.pending_styles === undefined) {
       return Boolean(cur.permissions.tabs.work_distribution || cur.permissions.tabs.receiving_log || cur.permissions.tabs.dispatch_log || cur.permissions.tabs.master_inventory || cur.role === "manager" || cur.role === "admin");
     }
+    if (tabKey === "style_lookup" && cur.permissions.tabs.style_lookup === undefined) {
+      return Boolean(cur.permissions.tabs.master_inventory || cur.permissions.tabs.receiving_log || cur.permissions.tabs.dispatch_log || cur.permissions.tabs.work_distribution || cur.permissions.tabs.payment_sheet || cur.permissions.tabs.contractor_wages || cur.role === "manager" || cur.role === "operator" || cur.role === "admin");
+    }
     return !!cur.permissions.tabs[tabKey];
   }
 

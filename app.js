@@ -18,6 +18,7 @@ function initApp() {
   // 2. Initialize Navigation & View Handlers (Isolated so no single view failure blocks the app)
   try { initNavigation(); } catch (e) { console.error("Navigation init error:", e); }
   try { initDashboardView(); } catch (e) { console.error("Dashboard init error:", e); }
+  try { initStyle360View(); } catch (e) { console.error("Style 360 init error:", e); }
   try { initMasterInventoryView(); } catch (e) { console.error("Master Inventory init error:", e); }
   try { initReceivingLogView(); } catch (e) { console.error("Receiving Log init error:", e); }
   try { initDispatchLogView(); } catch (e) { console.error("Dispatch Log init error:", e); }
@@ -59,7 +60,7 @@ function initApp() {
       if (canAccessSavedTab) {
         targetInitialTab = savedTab;
       } else if (!window.db.canUserAccessTab("dashboard", currentUser)) {
-        const tabs = ["master-inventory", "receiving-log", "dispatch-log", "designer-samples", "final-style", "work-distribution", "pending-styles", "payment-sheet", "contractor-wages", "contractors"];
+        const tabs = ["style-lookup", "master-inventory", "receiving-log", "dispatch-log", "designer-samples", "final-style", "work-distribution", "pending-styles", "payment-sheet", "contractor-wages", "contractors"];
         const allowed = tabs.find(t => window.db.canUserAccessTab(t.replace(/-/g, '_'), currentUser));
         targetInitialTab = allowed || "master-inventory";
       }
@@ -548,6 +549,7 @@ function initMobileNav() {
 // -------------------------------------------------------------
 const dirtyViews = new Set([
   "dashboard",
+  "style-lookup",
   "master-inventory",
   "receiving-log",
   "dispatch-log",
@@ -564,7 +566,7 @@ function markViewsDirty(tabId = null) {
   if (tabId) {
     dirtyViews.add(tabId);
   } else {
-    ["dashboard", "master-inventory", "receiving-log", "dispatch-log", "designer-samples", "pending-styles", "final-style", "contractors", "work-distribution", "payment-sheet", "contractor-wages", "trash"].forEach(t => dirtyViews.add(t));
+    ["dashboard", "style-lookup", "master-inventory", "receiving-log", "dispatch-log", "designer-samples", "pending-styles", "final-style", "contractors", "work-distribution", "payment-sheet", "contractor-wages", "trash"].forEach(t => dirtyViews.add(t));
   }
 }
 
@@ -579,6 +581,7 @@ function getActiveTabId() {
 function renderTargetView(tabId) {
   try {
     if (tabId === "dashboard") renderDashboardView();
+    else if (tabId === "style-lookup") renderStyle360View();
     else if (tabId === "master-inventory") renderMasterInventory();
     else if (tabId === "receiving-log") renderReceivingLog();
     else if (tabId === "dispatch-log") renderDispatchLog();
@@ -650,6 +653,7 @@ function switchTab(tabId) {
 
   const tabTitles = {
     "dashboard": "⚡ Dashboard",
+    "style-lookup": "🔎 Style 360°",
     "master-inventory": "📦 Master Inventory",
     "receiving-log": "📥 Receiving Log",
     "dispatch-log": "📤 Dispatch Log",
@@ -726,7 +730,7 @@ function renderAll(forceAll = false) {
   const currentTab = getActiveTabId();
 
   if (forceAll) {
-    ["dashboard", "master-inventory", "receiving-log", "dispatch-log", "designer-samples", "pending-styles", "final-style", "contractors", "work-distribution", "payment-sheet", "contractor-wages", "trash"].forEach(t => {
+    ["dashboard", "style-lookup", "master-inventory", "receiving-log", "dispatch-log", "designer-samples", "pending-styles", "final-style", "contractors", "work-distribution", "payment-sheet", "contractor-wages", "trash"].forEach(t => {
       renderTargetView(t);
     });
   } else {
@@ -1756,7 +1760,8 @@ function updateMultiStyleButtonBadges() {
   const dailyClear = document.getElementById("btn-clear-daily-filter");
   if (dailyClear) {
     const hasDailyQuery = Boolean((document.getElementById("daily-search-input")?.value || "").trim());
-    dailyClear.style.display = hasDailyQuery ? "inline-flex" : "none";
+    const hasDailyRemarks = typeof isExcelRemarksFilterActive === "function" && isExcelRemarksFilterActive("daily");
+    dailyClear.style.display = (hasDailyQuery || hasDailyRemarks) ? "inline-flex" : "none";
   }
 }
 
@@ -2575,6 +2580,7 @@ function renderReceivingLog() {
   const selectedCont = document.getElementById("filter-rec-contractor")?.value || "";
   const dateFromVal = document.getElementById("filter-rec-date-from")?.value || "";
   const dateToVal = document.getElementById("filter-rec-date-to")?.value || "";
+  const remFilterActive = isExcelRemarksFilterActive("receiving");
 
   let list = window.db.getReceivingLogs();
 
@@ -2596,18 +2602,20 @@ function renderReceivingLog() {
       (item.contractor_name || "").toLowerCase() === selectedCont.toLowerCase() ||
       resolvedCont.toLowerCase() === selectedCont.toLowerCase();
     const datePassed = matchesLogDateFilter(item.date_receive, dateFromVal, dateToVal);
+    const remPassed = !remFilterActive || matchesExcelRemarksFilter("receiving", item.remarks || "");
 
-    return queryPassed && catPassed && contPassed && datePassed;
+    return queryPassed && catPassed && contPassed && datePassed && remPassed;
   });
 
   // Ensure latest / updated entries are first (descending by SR or ID)
   list.sort((a, b) => (parseInt(b.sr_no, 10) || parseInt(b.id, 10) || 0) - (parseInt(a.sr_no, 10) || parseInt(a.id, 10) || 0));
 
   const totalFilteredCount = list.length;
-  const isFilterActive = Boolean(searchQuery || selectedCat || selectedCont || dateFromVal || dateToVal);
+  const isFilterActive = Boolean(searchQuery || selectedCat || selectedCont || dateFromVal || dateToVal || remFilterActive);
   const displayLimit = isFilterActive ? 500 : 50;
   const displayList = list.slice(0, displayLimit);
   updateMultiStyleButtonBadges();
+  updateExcelRemarksFilterButtons();
 
   // Update records count badge in toolbar
   const recBadge = document.getElementById("rec-records-badge");
@@ -2832,6 +2840,7 @@ function renderDispatchLog() {
   const selectedCont = document.getElementById("filter-dis-contractor")?.value || "";
   const dateFromVal = document.getElementById("filter-dis-date-from")?.value || "";
   const dateToVal = document.getElementById("filter-dis-date-to")?.value || "";
+  const remFilterActive = isExcelRemarksFilterActive("dispatch");
 
   let list = window.db.getDispatchLogs();
 
@@ -2853,18 +2862,20 @@ function renderDispatchLog() {
       (item.contractor_name || "").toLowerCase() === selectedCont.toLowerCase() ||
       resolvedCont.toLowerCase() === selectedCont.toLowerCase();
     const datePassed = matchesLogDateFilter(item.date_dispatch, dateFromVal, dateToVal);
+    const remPassed = !remFilterActive || matchesExcelRemarksFilter("dispatch", item.remarks || "");
 
-    return queryPassed && catPassed && contPassed && datePassed;
+    return queryPassed && catPassed && contPassed && datePassed && remPassed;
   });
 
   // Ensure latest / updated entries are first (descending by SR or ID)
   list.sort((a, b) => (parseInt(b.sr_no, 10) || parseInt(b.id, 10) || 0) - (parseInt(a.sr_no, 10) || parseInt(a.id, 10) || 0));
 
   const totalFilteredCount = list.length;
-  const isFilterActive = Boolean(searchQuery || selectedCat || selectedCont || dateFromVal || dateToVal);
+  const isFilterActive = Boolean(searchQuery || selectedCat || selectedCont || dateFromVal || dateToVal || remFilterActive);
   const displayLimit = isFilterActive ? 500 : 50;
   const displayList = list.slice(0, displayLimit);
   updateMultiStyleButtonBadges();
+  updateExcelRemarksFilterButtons();
 
   // Update records count badge in toolbar
   const disBadge = document.getElementById("dis-records-badge");
@@ -3089,7 +3100,8 @@ function initDesignerSamplesView() {
   document.getElementById("btn-export-ds-csv")?.addEventListener("click", exportDesignerSamplesToCSV);
 }
 
-function getFilteredDesignerSamples(searchOverride = undefined) {
+function getFilteredDesignerSamples(searchOverride = undefined, options = {}) {
+  const ignoreRemarks = Boolean(options && options.ignoreRemarks);
   const searchQuery = searchOverride !== undefined
     ? String(searchOverride || "").trim()
     : (document.getElementById("ds-search-input")?.value || "").trim();
@@ -3097,7 +3109,8 @@ function getFilteredDesignerSamples(searchOverride = undefined) {
   const selectedStatus = document.getElementById("filter-ds-status")?.value || "";
   const dateFromVal = document.getElementById("filter-ds-date-from")?.value || "";
   const dateToVal = document.getElementById("filter-ds-date-to")?.value || "";
-  const isFilterActive = Boolean(searchQuery || selectedItem || selectedStatus || dateFromVal || dateToVal);
+  const remFilterActive = !ignoreRemarks && isExcelRemarksFilterActive("designer");
+  const isFilterActive = Boolean(searchQuery || selectedItem || selectedStatus || dateFromVal || dateToVal || isExcelRemarksFilterActive("designer"));
 
   let list = window.db.getDesignerSamples();
   list = list.filter(item => {
@@ -3112,8 +3125,9 @@ function getFilteredDesignerSamples(searchOverride = undefined) {
     const itemPassed = !selectedItem || (item.item_type || "").toLowerCase() === selectedItem.toLowerCase();
     const statusPassed = !selectedStatus || (selectedStatus === "moved" ? Boolean(item.moved_to_stock) : !Boolean(item.moved_to_stock));
     const datePassed = matchesLogDateFilter(item.entry_date, dateFromVal, dateToVal);
+    const remPassed = !remFilterActive || matchesExcelRemarksFilter("designer", item.remarks || "");
 
-    return queryPassed && itemPassed && statusPassed && datePassed;
+    return queryPassed && itemPassed && statusPassed && datePassed && remPassed;
   });
 
   list.sort((a, b) => (parseInt(b.sr_no, 10) || parseInt(b.id, 10) || 0) - (parseInt(a.sr_no, 10) || parseInt(a.id, 10) || 0));
@@ -3133,6 +3147,7 @@ function renderDesignerSamples() {
   const displayLimit = isFilterActive ? 500 : 100;
   const displayList = list.slice(0, displayLimit);
   updateMultiStyleButtonBadges();
+  updateExcelRemarksFilterButtons();
 
   const badgeEl = document.getElementById("ds-records-badge");
   if (badgeEl) {
@@ -3526,8 +3541,13 @@ window.doesPaymentPeriodMatch = doesPaymentPeriodMatch;
 
 const EXCEL_REMARKS_BLANK_KEY = "__BLANK__";
 const excelRemarksFilterState = {
+  receiving: { active: false, selected: new Set() },
+  dispatch: { active: false, selected: new Set() },
+  designer: { active: false, selected: new Set() },
+  daily: { active: false, selected: new Set() },
   pending: { active: false, selected: new Set() },
-  payment: { active: false, selected: new Set() }
+  payment: { active: false, selected: new Set() },
+  wages: { active: false, selected: new Set() }
 };
 const excelRemarksPopoverState = {
   initialized: false,
@@ -3538,6 +3558,138 @@ const excelRemarksPopoverState = {
   draftSelected: new Set(),
   preSearchDraft: null,
   searchTerm: ""
+};
+
+function getReceivingBaseRows(ignoreRemarks = false) {
+  const searchQuery = (document.getElementById("rec-search-input")?.value || "").trim();
+  const selectedCat = document.getElementById("filter-rec-category")?.value || "";
+  const selectedCont = document.getElementById("filter-rec-contractor")?.value || "";
+  const dateFromVal = document.getElementById("filter-rec-date-from")?.value || "";
+  const dateToVal = document.getElementById("filter-rec-date-to")?.value || "";
+  const list = (window.db && window.db.getReceivingLogs) ? window.db.getReceivingLogs() : [];
+
+  return list.filter(item => {
+    const resolvedCont = resolveLogContractor(item);
+    const queryPassed = matchesMultiStyleSearch(searchQuery, [
+      item.style_code,
+      item.category,
+      item.challan_rec,
+      item.contractor_name,
+      resolvedCont,
+      item.remarks,
+      item.date_receive
+    ]);
+    const catPassed = !selectedCat || (item.category || "").toLowerCase() === selectedCat.toLowerCase();
+    const contPassed = !selectedCont ||
+      (item.contractor_name || "").toLowerCase() === selectedCont.toLowerCase() ||
+      resolvedCont.toLowerCase() === selectedCont.toLowerCase();
+    const datePassed = matchesLogDateFilter(item.date_receive, dateFromVal, dateToVal);
+    const remPassed = ignoreRemarks || matchesExcelRemarksFilter("receiving", item.remarks || "");
+    return queryPassed && catPassed && contPassed && datePassed && remPassed;
+  });
+}
+
+function getDispatchBaseRows(ignoreRemarks = false) {
+  const searchQuery = (document.getElementById("dis-search-input")?.value || "").trim();
+  const selectedCat = document.getElementById("filter-dis-category")?.value || "";
+  const selectedCont = document.getElementById("filter-dis-contractor")?.value || "";
+  const dateFromVal = document.getElementById("filter-dis-date-from")?.value || "";
+  const dateToVal = document.getElementById("filter-dis-date-to")?.value || "";
+  const list = (window.db && window.db.getDispatchLogs) ? window.db.getDispatchLogs() : [];
+
+  return list.filter(item => {
+    const resolvedCont = resolveLogContractor(item);
+    const queryPassed = matchesMultiStyleSearch(searchQuery, [
+      item.style_code,
+      item.category,
+      item.challan_dis,
+      item.contractor_name,
+      resolvedCont,
+      item.remarks,
+      item.date_dispatch
+    ]);
+    const catPassed = !selectedCat || (item.category || "").toLowerCase() === selectedCat.toLowerCase();
+    const contPassed = !selectedCont ||
+      (item.contractor_name || "").toLowerCase() === selectedCont.toLowerCase() ||
+      resolvedCont.toLowerCase() === selectedCont.toLowerCase();
+    const datePassed = matchesLogDateFilter(item.date_dispatch, dateFromVal, dateToVal);
+    const remPassed = ignoreRemarks || matchesExcelRemarksFilter("dispatch", item.remarks || "");
+    return queryPassed && catPassed && contPassed && datePassed && remPassed;
+  });
+}
+
+function getWagesBaseRowsForActiveTab(ignoreRemarks = false) {
+  const period = (typeof getActiveWagesPeriod === "function" ? getActiveWagesPeriod() : "") || "";
+  const searchQuery = (document.getElementById("wages-search-input")?.value || "").trim();
+  const subTab = typeof _wagesActiveSubTab === "string" ? _wagesActiveSubTab : "all";
+
+  if (subTab === "advances") {
+    const advs = window.db?.getContractorAdvances ? window.db.getContractorAdvances(period) : [];
+    const rows = advs.filter(a => {
+      const qOk = matchesMultiStyleSearch(searchQuery, [a.contractor_name, a.notes, a.entry_date], { hasStyleCode: false });
+      const rOk = ignoreRemarks || matchesExcelRemarksFilter("wages", a.notes || "");
+      return qOk && rOk;
+    });
+    return { rows, getVal: (r) => r.notes || "" };
+  }
+
+  if (subTab.startsWith("contractor:")) {
+    const activeContName = subTab.slice("contractor:".length);
+    const splits = window.db?.getContractorPaySplits ? window.db.getContractorPaySplits(period, activeContName) : [];
+    const rows = splits.filter(r => {
+      const qOk = matchesMultiStyleSearch(searchQuery, [r.style_code, r.category, r.remarks, r.contractor_name]);
+      const rOk = ignoreRemarks || matchesExcelRemarksFilter("wages", r.remarks || "");
+      return qOk && rOk;
+    });
+    return { rows, getVal: (r) => r.remarks || "" };
+  }
+
+  return { rows: [], getVal: () => "" };
+}
+
+const EXCEL_REMARKS_TABLE_META = {
+  receiving: {
+    btnId: "btn-rec-remarks-filter",
+    lblId: "lbl-rec-remarks-filter",
+    title: "Filter Receiving Remarks",
+    render: () => { if (typeof renderReceivingLog === "function") renderReceivingLog(); }
+  },
+  dispatch: {
+    btnId: "btn-dis-remarks-filter",
+    lblId: "lbl-dis-remarks-filter",
+    title: "Filter Dispatch Remarks",
+    render: () => { if (typeof renderDispatchLog === "function") renderDispatchLog(); }
+  },
+  designer: {
+    btnId: "btn-ds-remarks-filter",
+    lblId: "lbl-ds-remarks-filter",
+    title: "Filter Designer Remarks",
+    render: () => { if (typeof renderDesignerSamples === "function") renderDesignerSamples(); }
+  },
+  daily: {
+    btnId: "btn-daily-remarks-filter",
+    lblId: "lbl-daily-remarks-filter",
+    title: "Filter Daily Sheet Remarks",
+    render: () => { if (typeof renderFinalStyleSheet === "function") renderFinalStyleSheet(); }
+  },
+  pending: {
+    btnId: "btn-ps-remarks-filter",
+    lblId: "lbl-ps-remarks-filter",
+    title: "Filter Pending Remarks",
+    render: () => { if (typeof renderPendingStylesView === "function") renderPendingStylesView(); }
+  },
+  payment: {
+    btnId: "btn-payment-remarks-filter",
+    lblId: "lbl-payment-remarks-filter",
+    title: "Filter Payment Remarks",
+    render: () => { if (typeof renderPaymentSheet === "function") renderPaymentSheet(); }
+  },
+  wages: {
+    btnId: "btn-wages-remarks-filter",
+    lblId: "lbl-wages-remarks-filter",
+    title: "Filter Wages Remarks",
+    render: () => { if (typeof renderContractorWagesView === "function") renderContractorWagesView(); }
+  }
 };
 
 function normalizeExcelRemarkKey(val) {
@@ -3596,12 +3748,28 @@ function getPaymentSheetBaseRows(ignoreRemarks = false) {
 function buildExcelRemarksOptions(tableKey) {
   let rows = [];
   let getVal = () => "";
-  if (tableKey === "pending") {
+  if (tableKey === "receiving") {
+    rows = getReceivingBaseRows(true);
+    getVal = (r) => r.remarks || "";
+  } else if (tableKey === "dispatch") {
+    rows = getDispatchBaseRows(true);
+    getVal = (r) => r.remarks || "";
+  } else if (tableKey === "designer") {
+    rows = getFilteredDesignerSamples(undefined, { ignoreRemarks: true }).list;
+    getVal = (r) => r.remarks || "";
+  } else if (tableKey === "daily") {
+    rows = getFilteredDailyStyles(undefined, { ignoreRemarks: true }).list;
+    getVal = (r) => r.time_remarks || "";
+  } else if (tableKey === "pending") {
     rows = getFilteredPendingStyles(undefined, { ignoreRemarks: true }).list;
     getVal = (r) => r.remarks || "";
   } else if (tableKey === "payment") {
     rows = getPaymentSheetBaseRows(true);
     getVal = (r) => r.remarks_1 || r.remarks || "";
+  } else if (tableKey === "wages") {
+    const res = getWagesBaseRowsForActiveTab(true);
+    rows = res.rows;
+    getVal = res.getVal;
   }
 
   const map = new Map();
@@ -3656,16 +3824,11 @@ function getExcelRemarksSummaryText(tableKey) {
 }
 
 function updateExcelRemarksFilterButtons() {
-  const configs = [
-    { key: "pending", btnId: "btn-ps-remarks-filter", lblId: "lbl-ps-remarks-filter" },
-    { key: "payment", btnId: "btn-payment-remarks-filter", lblId: "lbl-payment-remarks-filter" }
-  ];
-
-  configs.forEach(({ key, btnId, lblId }) => {
+  Object.entries(EXCEL_REMARKS_TABLE_META).forEach(([key, meta]) => {
     const st = excelRemarksFilterState[key];
     const active = Boolean(st && st.active);
-    const btn = document.getElementById(btnId);
-    const lbl = document.getElementById(lblId);
+    const btn = document.getElementById(meta.btnId);
+    const lbl = document.getElementById(meta.lblId);
 
     let fullTooltip = "Remarks filter (Excel style) — wahi values show hongi jo Remarks me type ki gayi hain";
     let displayLabel = "All Remarks";
@@ -3701,8 +3864,7 @@ function clearExcelRemarksFilter(tableKey, shouldRender = true) {
   st.selected.clear();
   updateExcelRemarksFilterButtons();
   if (shouldRender) {
-    if (tableKey === "pending") renderPendingStylesView();
-    else if (tableKey === "payment") renderPaymentSheet();
+    EXCEL_REMARKS_TABLE_META[tableKey]?.render?.();
   }
 }
 window.clearExcelRemarksFilter = clearExcelRemarksFilter;
@@ -3866,8 +4028,7 @@ function applyExcelRemarksFilterFromPopover() {
 
   closeExcelRemarksFilter();
   updateExcelRemarksFilterButtons();
-  if (tableKey === "pending") renderPendingStylesView();
-  else if (tableKey === "payment") renderPaymentSheet();
+  EXCEL_REMARKS_TABLE_META[tableKey]?.render?.();
 }
 
 function openExcelRemarksFilter(tableKey, anchorEl) {
@@ -3902,7 +4063,11 @@ function openExcelRemarksFilter(tableKey, anchorEl) {
 
   const titleEl = document.getElementById("erf-title");
   if (titleEl) {
-    titleEl.textContent = tableKey === "pending" ? "Filter Pending Remarks" : "Filter Payment Remarks";
+    if (tableKey === "wages" && _wagesActiveSubTab === "advances") {
+      titleEl.textContent = "Filter Advance Notes / Remarks";
+    } else {
+      titleEl.textContent = EXCEL_REMARKS_TABLE_META[tableKey]?.title || "Filter Remarks";
+    }
   }
 
   const searchEl = document.getElementById("erf-search-input");
@@ -5568,6 +5733,7 @@ function initFinalStyleView() {
   }
   document.getElementById("btn-clear-daily-filter")?.addEventListener("click", () => {
     if (dailySearchInp) dailySearchInp.value = "";
+    clearExcelRemarksFilter("daily", false);
     renderFinalStyleSheet();
   });
 
@@ -5696,16 +5862,20 @@ function setQuickRemark(tag) {
   }
 }
 
-function getFilteredDailyStyles(searchOverride = undefined) {
+function getFilteredDailyStyles(searchOverride = undefined, options = {}) {
+  const ignoreRemarks = Boolean(options && options.ignoreRemarks);
   const dailyQuery = searchOverride !== undefined
     ? String(searchOverride || "").trim()
     : (document.getElementById("daily-search-input")?.value || "").trim();
+  const remFilterActive = !ignoreRemarks && isExcelRemarksFilterActive("daily");
   const allList = window.db?.getFinalStyles ? window.db.getFinalStyles() : [];
-  if (!dailyQuery) return { list: allList, allList, dailyQuery: "" };
+  if (!dailyQuery && !remFilterActive) {
+    return { list: allList, allList, dailyQuery: "", remFilterActive: false, isFilterActive: isExcelRemarksFilterActive("daily") };
+  }
 
   const filtered = allList.filter(item => {
     const resolvedCont = resolveLogContractor(item);
-    return matchesMultiStyleSearch(dailyQuery, [
+    const qOk = !dailyQuery || matchesMultiStyleSearch(dailyQuery, [
       item.style_code,
       item.category,
       item.contractor_name,
@@ -5713,8 +5883,16 @@ function getFilteredDailyStyles(searchOverride = undefined) {
       item.remarks,
       item.time_remarks
     ]);
+    const rOk = !remFilterActive || matchesExcelRemarksFilter("daily", item.time_remarks || "");
+    return qOk && rOk;
   });
-  return { list: filtered, allList, dailyQuery };
+  return {
+    list: filtered,
+    allList,
+    dailyQuery,
+    remFilterActive,
+    isFilterActive: Boolean(dailyQuery || isExcelRemarksFilterActive("daily"))
+  };
 }
 
 function renderFinalStyleSheet() {
@@ -5725,15 +5903,15 @@ function renderFinalStyleSheet() {
   const canEdit = window.db.canUserPerformAction("can_edit");
   const canDelete = window.db.canUserPerformAction("can_delete");
 
-  const { list, allList, dailyQuery } = getFilteredDailyStyles();
+  const { list, allList, dailyQuery, isFilterActive } = getFilteredDailyStyles();
 
   const totalFilteredCount = list.length;
-  const displayLimit = dailyQuery ? 500 : 50;
+  const displayLimit = isFilterActive ? 500 : 50;
   const displayList = list.slice(0, displayLimit);
 
   const finalBadge = document.getElementById("final-records-badge");
   if (finalBadge) {
-    if (dailyQuery) {
+    if (isFilterActive) {
       finalBadge.textContent = `Filtered: ${totalFilteredCount} of ${allList.length} styles`;
     } else if (totalFilteredCount > displayLimit) {
       finalBadge.textContent = `Showing 50 of ${totalFilteredCount} styles`;
@@ -5742,12 +5920,13 @@ function renderFinalStyleSheet() {
     }
   }
   updateMultiStyleButtonBadges();
+  updateExcelRemarksFilterButtons();
 
   if (list.length === 0) {
     tbody.innerHTML = `
       <tr>
         <td colspan="11" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
-          ${dailyQuery ? `No daily sheet styles match "${escapeHtml(dailyQuery)}".` : `No styles added to this sheet yet. Select a Style Code & Category above or click <strong>"Auto-Add Active Styles"</strong>.`}
+          ${isFilterActive ? `No daily sheet styles match ${dailyQuery ? `"${escapeHtml(dailyQuery)}"` : "the active remarks filter"}.` : `No styles added to this sheet yet. Select a Style Code & Category above or click <strong>"Auto-Add Active Styles"</strong>.`}
         </td>
       </tr>
     `;
@@ -9408,7 +9587,8 @@ function exportReceivingLogToCSV() {
   const selectedCont = document.getElementById("filter-rec-contractor")?.value || "";
   const dateFromVal = document.getElementById("filter-rec-date-from")?.value || "";
   const dateToVal = document.getElementById("filter-rec-date-to")?.value || "";
-  const isFilterActive = Boolean(searchQuery || selectedCat || selectedCont || dateFromVal || dateToVal);
+  const remFilterActive = isExcelRemarksFilterActive("receiving");
+  const isFilterActive = Boolean(searchQuery || selectedCat || selectedCont || dateFromVal || dateToVal || remFilterActive);
 
   if (isFilterActive) {
     list = list.filter(item => {
@@ -9423,8 +9603,9 @@ function exportReceivingLogToCSV() {
       const catPassed = !selectedCat || (item.category || "").toLowerCase() === selectedCat.toLowerCase();
       const contPassed = !selectedCont || (item.contractor_name || "").toLowerCase() === selectedCont.toLowerCase();
       const datePassed = matchesLogDateFilter(item.date_receive, dateFromVal, dateToVal);
+      const remPassed = !remFilterActive || matchesExcelRemarksFilter("receiving", item.remarks || "");
 
-      return queryPassed && catPassed && contPassed && datePassed;
+      return queryPassed && catPassed && contPassed && datePassed && remPassed;
     });
   }
 
@@ -9464,7 +9645,8 @@ function exportDispatchLogToCSV() {
   const selectedCont = document.getElementById("filter-dis-contractor")?.value || "";
   const dateFromVal = document.getElementById("filter-dis-date-from")?.value || "";
   const dateToVal = document.getElementById("filter-dis-date-to")?.value || "";
-  const isFilterActive = Boolean(searchQuery || selectedCat || selectedCont || dateFromVal || dateToVal);
+  const remFilterActive = isExcelRemarksFilterActive("dispatch");
+  const isFilterActive = Boolean(searchQuery || selectedCat || selectedCont || dateFromVal || dateToVal || remFilterActive);
 
   if (isFilterActive) {
     list = list.filter(item => {
@@ -9479,8 +9661,9 @@ function exportDispatchLogToCSV() {
       const catPassed = !selectedCat || (item.category || "").toLowerCase() === selectedCat.toLowerCase();
       const contPassed = !selectedCont || (item.contractor_name || "").toLowerCase() === selectedCont.toLowerCase();
       const datePassed = matchesLogDateFilter(item.date_dispatch, dateFromVal, dateToVal);
+      const remPassed = !remFilterActive || matchesExcelRemarksFilter("dispatch", item.remarks || "");
 
-      return queryPassed && catPassed && contPassed && datePassed;
+      return queryPassed && catPassed && contPassed && datePassed && remPassed;
     });
   }
 
@@ -9519,7 +9702,7 @@ function exportDispatchLogToCSV() {
 }
 
 function exportFinalStylesToCSV() {
-  const list = window.db.getFinalStyles();
+  const { list, isFilterActive } = getFilteredDailyStyles();
   const dateStr = window.db.getReportDate();
 
   const headers = [
@@ -9537,10 +9720,10 @@ function exportFinalStylesToCSV() {
     item.balance_from_stock,
     item.dispatch_from_hemb || 0,
     item.balance_from_hemb,
-    `"${item.time_remarks || ''}"`
+    `"${(item.time_remarks || '').replace(/"/g, '""')}"`
   ]);
 
-  downloadCSV(`Final_Style_Report_${dateStr}.csv`, [headers, ...rows]);
+  downloadCSV(`Final_Style_Report_${dateStr}${isFilterActive ? "_Filtered" : ""}.csv`, [headers, ...rows]);
 }
 
 function downloadCSV(filename, rows) {
@@ -9860,7 +10043,7 @@ function initAuthSystem() {
         } else if (canViewDash && typeof switchTab === "function") {
           switchTab("dashboard");
         } else if (typeof switchTab === "function") {
-          const tabs = ["master-inventory", "receiving-log", "dispatch-log", "designer-samples", "final-style", "work-distribution", "pending-styles", "payment-sheet", "contractor-wages", "contractors"];
+          const tabs = ["style-lookup", "master-inventory", "receiving-log", "dispatch-log", "designer-samples", "final-style", "work-distribution", "pending-styles", "payment-sheet", "contractor-wages", "contractors"];
           const firstTab = tabs.find(t => window.db.canUserAccessTab(t.replace(/-/g, '_'), result.user));
           if (firstTab) switchTab(firstTab);
         }
@@ -10274,6 +10457,7 @@ function openUserFormModal(userId = null) {
     const checkEl = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
 
     checkEl("perm-tab-dashboard", tabs.dashboard !== undefined ? tabs.dashboard : true);
+    checkEl("perm-tab-style-lookup", tabs.style_lookup !== undefined ? tabs.style_lookup : true);
     checkEl("perm-tab-master", tabs.master_inventory);
     checkEl("perm-tab-rec", tabs.receiving_log);
     checkEl("perm-tab-dis", tabs.dispatch_log);
@@ -10336,6 +10520,7 @@ function applyRolePreset(role) {
     checkEl("perm-action-manage-users", true);
   } else if (role === "manager") {
     checkEl("perm-tab-dashboard", true);
+    checkEl("perm-tab-style-lookup", true);
     checkEl("perm-tab-master", true);
     checkEl("perm-tab-rec", true);
     checkEl("perm-tab-dis", true);
@@ -10353,6 +10538,7 @@ function applyRolePreset(role) {
     checkEl("perm-action-manage-users", false);
   } else if (role === "operator") {
     checkEl("perm-tab-dashboard", true);
+    checkEl("perm-tab-style-lookup", true);
     checkEl("perm-tab-master", true);
     checkEl("perm-tab-rec", true);
     checkEl("perm-tab-dis", true);
@@ -10370,6 +10556,7 @@ function applyRolePreset(role) {
     checkEl("perm-action-manage-users", false);
   } else if (role === "viewer") {
     checkEl("perm-tab-dashboard", true);
+    checkEl("perm-tab-style-lookup", true);
     checkEl("perm-tab-master", true);
     checkEl("perm-tab-rec", true);
     checkEl("perm-tab-dis", true);
@@ -10389,7 +10576,7 @@ function applyRolePreset(role) {
 }
 
 function setAllTabCheckboxes(val) {
-  const ids = ["perm-tab-dashboard", "perm-tab-master", "perm-tab-rec", "perm-tab-dis", "perm-tab-designer", "perm-tab-final", "perm-tab-dist", "perm-tab-pending-styles", "perm-tab-cont", "perm-tab-payment", "perm-tab-wages", "perm-tab-neon"];
+  const ids = ["perm-tab-dashboard", "perm-tab-style-lookup", "perm-tab-master", "perm-tab-rec", "perm-tab-dis", "perm-tab-designer", "perm-tab-final", "perm-tab-dist", "perm-tab-pending-styles", "perm-tab-cont", "perm-tab-payment", "perm-tab-wages", "perm-tab-neon"];
   ids.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.checked = val;
@@ -10446,6 +10633,7 @@ async function saveUserAccountFromForm() {
   const permissions = {
     tabs: {
       dashboard: isChecked("perm-tab-dashboard"),
+      style_lookup: isChecked("perm-tab-style-lookup"),
       master_inventory: isChecked("perm-tab-master"),
       receiving_log: isChecked("perm-tab-rec"),
       dispatch_log: isChecked("perm-tab-dis"),
@@ -15522,8 +15710,12 @@ let printStudioTotalBold = true;
 let printStudioBodyFontSize = 9;
 let printStudioTextAlign = "auto";
 let printStudioAutoFit = true;
-let printStudioShowSignatures = true;
+let printStudioShowSignatures = false;
 let printStudioColumns = [];
+
+function isWagesPrintSheetType(sheetType) {
+  return String(sheetType || "").startsWith("wages_");
+}
 let printStudioCurrentPresetId = "default";
 let printStudioInitialized = false;
 
@@ -15905,7 +16097,9 @@ function applyPrintPreset(presetId) {
   const autoFitChk = document.getElementById("print-auto-fit-toggle");
   if (autoFitChk) autoFitChk.checked = printStudioAutoFit;
 
-  printStudioShowSignatures = (preset.showSignatures !== false);
+  printStudioShowSignatures = (preset.showSignatures != null)
+    ? Boolean(preset.showSignatures)
+    : isWagesPrintSheetType(printStudioActiveSheet);
   const sigChk = document.getElementById("print-signatures-toggle");
   if (sigChk) sigChk.checked = printStudioShowSignatures;
 
@@ -16280,9 +16474,11 @@ function getPrintStudioSheetData(sheetType, enabledColIds = []) {
       activeContName = allSummaryList[0].contractor_name;
     }
     const splitRowsPeriod = window.db?.getContractorPaySplits ? window.db.getContractorPaySplits(period) : [];
+    const applyWagesRem = typeof _wagesActiveSubTab === "string" && _wagesActiveSubTab.startsWith("contractor:") && isExcelRemarksFilterActive("wages");
     const list = activeContName && window.db?.getContractorPaySplits
       ? window.db.getContractorPaySplits(period, activeContName).filter(r =>
-          matchesMultiStyleSearch(searchQuery, [r.style_code, r.category, r.remarks, r.contractor_name])
+          matchesMultiStyleSearch(searchQuery, [r.style_code, r.category, r.remarks, r.contractor_name]) &&
+          (!applyWagesRem || matchesExcelRemarksFilter("wages", r.remarks || ""))
         )
       : [];
 
@@ -16353,9 +16549,11 @@ function getPrintStudioSheetData(sheetType, enabledColIds = []) {
   } else if (sheetType === "wages_advances") {
     const period = (typeof getActiveWagesPeriod === "function" ? getActiveWagesPeriod() : "") || "";
     const searchQuery = (document.getElementById("wages-search-input")?.value || "").trim();
+    const applyAdvRem = _wagesActiveSubTab === "advances" && isExcelRemarksFilterActive("wages");
     const list = window.db?.getContractorAdvances
       ? window.db.getContractorAdvances(period).filter(a =>
-          matchesMultiStyleSearch(searchQuery, [a.contractor_name, a.notes, a.entry_date], { hasStyleCode: false })
+          matchesMultiStyleSearch(searchQuery, [a.contractor_name, a.notes, a.entry_date], { hasStyleCode: false }) &&
+          (!applyAdvRem || matchesExcelRemarksFilter("wages", a.notes || ""))
         )
       : [];
     rows = list.map((a, i) => ({
@@ -17667,16 +17865,22 @@ const WHATSAPP_SHEET_DEFS = {
           challan_rec: match?.challan_rec || "-",
           date_dispatch: match?.date_dispatch || "-",
           challan_dis: match?.challan_dis || "-",
+          time_remarks: item.time_remarks || "",
           remarks: item.remarks || item.time_remarks || (match ? match.remarks || "" : "")
         };
       });
 
+      const remFilterActive = syncWithPage && isExcelRemarksFilterActive("daily");
       const filterParts = [];
       if (searchQuery) {
         filterParts.push(formatWhatsAppFilterSummary(searchQuery));
         rows = rows.filter(r => matchesMultiStyleSearch(searchQuery, [
           r.style_code, r.category, r.contractor, r.remarks, r.challan_rec, r.challan_dis
         ]));
+      }
+      if (remFilterActive) {
+        filterParts.push(`Remarks: ${getExcelRemarksSummaryText("daily")}`);
+        rows = rows.filter(r => matchesExcelRemarksFilter("daily", r.time_remarks || ""));
       }
       if (contractorFilter && contractorFilter !== "all") {
         filterParts.push(`Contractor: ${contractorFilter}`);
@@ -18006,6 +18210,7 @@ const WHATSAPP_SHEET_DEFS = {
       const selectedCont = syncWithPage ? (document.getElementById("filter-rec-contractor")?.value || "").toLowerCase().trim() : "";
       const dateFromVal = syncWithPage ? (document.getElementById("filter-rec-date-from")?.value || "") : "";
       const dateToVal = syncWithPage ? (document.getElementById("filter-rec-date-to")?.value || "") : "";
+      const remFilterActive = syncWithPage && isExcelRemarksFilterActive("receiving");
 
       const filterParts = [];
       if (searchQuery) filterParts.push(formatWhatsAppFilterSummary(searchQuery));
@@ -18014,8 +18219,9 @@ const WHATSAPP_SHEET_DEFS = {
       if (dateFromVal) {
         filterParts.push(`Date: ${dateFromVal}${dateToVal && dateToVal !== dateFromVal ? ` to ${dateToVal}` : ""}`);
       }
+      if (remFilterActive) filterParts.push(`Remarks: ${getExcelRemarksSummaryText("receiving")}`);
 
-      if (searchQuery || (syncWithPage && (selectedCat || selectedCont || dateFromVal || dateToVal))) {
+      if (searchQuery || (syncWithPage && (selectedCat || selectedCont || dateFromVal || dateToVal || remFilterActive))) {
         list = list.filter(item => {
           const resolvedCont = resolveLogContractor(item);
           const queryPassed = matchesMultiStyleSearch(searchQuery, [
@@ -18033,8 +18239,9 @@ const WHATSAPP_SHEET_DEFS = {
             (item.contractor_name || "").toLowerCase() === selectedCont ||
             resolvedCont.toLowerCase() === selectedCont;
           const datePassed = matchesLogDateFilter(item.date_receive, dateFromVal, dateToVal);
+          const remPassed = !remFilterActive || matchesExcelRemarksFilter("receiving", item.remarks || "");
 
-          return queryPassed && catPassed && contPassed && datePassed;
+          return queryPassed && catPassed && contPassed && datePassed && remPassed;
         });
       }
 
@@ -18106,6 +18313,7 @@ const WHATSAPP_SHEET_DEFS = {
       const selectedCont = syncWithPage ? (document.getElementById("filter-dis-contractor")?.value || "").toLowerCase().trim() : "";
       const dateFromVal = syncWithPage ? (document.getElementById("filter-dis-date-from")?.value || "") : "";
       const dateToVal = syncWithPage ? (document.getElementById("filter-dis-date-to")?.value || "") : "";
+      const remFilterActive = syncWithPage && isExcelRemarksFilterActive("dispatch");
 
       const filterParts = [];
       if (searchQuery) filterParts.push(formatWhatsAppFilterSummary(searchQuery));
@@ -18114,8 +18322,9 @@ const WHATSAPP_SHEET_DEFS = {
       if (dateFromVal) {
         filterParts.push(`Date: ${dateFromVal}${dateToVal && dateToVal !== dateFromVal ? ` to ${dateToVal}` : ""}`);
       }
+      if (remFilterActive) filterParts.push(`Remarks: ${getExcelRemarksSummaryText("dispatch")}`);
 
-      if (searchQuery || (syncWithPage && (selectedCat || selectedCont || dateFromVal || dateToVal))) {
+      if (searchQuery || (syncWithPage && (selectedCat || selectedCont || dateFromVal || dateToVal || remFilterActive))) {
         list = list.filter(item => {
           const resolvedCont = resolveLogContractor(item);
           const queryPassed = matchesMultiStyleSearch(searchQuery, [
@@ -18133,8 +18342,9 @@ const WHATSAPP_SHEET_DEFS = {
             (item.contractor_name || "").toLowerCase() === selectedCont ||
             resolvedCont.toLowerCase() === selectedCont;
           const datePassed = matchesLogDateFilter(item.date_dispatch, dateFromVal, dateToVal);
+          const remPassed = !remFilterActive || matchesExcelRemarksFilter("dispatch", item.remarks || "");
 
-          return queryPassed && catPassed && contPassed && datePassed;
+          return queryPassed && catPassed && contPassed && datePassed && remPassed;
         });
       }
 
@@ -18228,6 +18438,9 @@ const WHATSAPP_SHEET_DEFS = {
 
       const filterParts = [];
       if (waQuery) filterParts.push(formatWhatsAppFilterSummary(waQuery));
+      if (syncWithPage && isExcelRemarksFilterActive("designer")) {
+        filterParts.push(`Remarks: ${getExcelRemarksSummaryText("designer")}`);
+      }
       return { rows, totals, filterDesc: filterParts.join(" • ") };
     },
     columns: [
@@ -18373,6 +18586,10 @@ const WHATSAPP_SHEET_DEFS = {
         sourceRows = sourceRows.filter(r => matchesMultiStyleSearch(searchQuery, [
           r.style_code, r.category, r.contractor_name, r.remarks
         ]));
+      }
+      if (syncWithPage && typeof _wagesActiveSubTab === "string" && _wagesActiveSubTab.startsWith("contractor:") && isExcelRemarksFilterActive("wages")) {
+        filterParts.push(`Remarks: ${getExcelRemarksSummaryText("wages")}`);
+        sourceRows = sourceRows.filter(r => matchesExcelRemarksFilter("wages", r.remarks || ""));
       }
 
       const rows = sourceRows.map((r, i) => {
@@ -19896,6 +20113,13 @@ function renderContractorWagesView() {
   const tfoot = document.getElementById("tfoot-contractor-wages");
   if (!thead || !tbody || !tfoot) return;
 
+  const wagesRemBtn = document.getElementById("btn-wages-remarks-filter");
+  if (wagesRemBtn) {
+    const showWagesRem = typeof _wagesActiveSubTab === "string" &&
+      (_wagesActiveSubTab === "advances" || _wagesActiveSubTab.startsWith("contractor:"));
+    wagesRemBtn.style.display = showWagesRem ? "inline-flex" : "none";
+  }
+
   const canEdit = window.db.canUserPerformAction("can_edit");
   const canDelete = window.db.canUserPerformAction("can_delete");
 
@@ -20079,8 +20303,10 @@ function renderContractorWagesView() {
 
   // VIEW 3: ADVANCE PAY / RETURN TO HEAD LEDGER
   if (_wagesActiveSubTab === "advances") {
+    const advRemActive = isExcelRemarksFilterActive("wages");
     const filteredAdvs = advRowsPeriod.filter(a =>
-      matchesMultiStyleSearch(searchQuery, [a.contractor_name, a.notes, a.entry_date], { hasStyleCode: false })
+      matchesMultiStyleSearch(searchQuery, [a.contractor_name, a.notes, a.entry_date], { hasStyleCode: false }) &&
+      (!advRemActive || matchesExcelRemarksFilter("wages", a.notes || ""))
     );
 
     thead.innerHTML = `
@@ -20090,16 +20316,23 @@ function renderContractorWagesView() {
         <th>CONTRACTOR</th>
         <th>TYPE</th>
         <th style="text-align: right;">AMOUNT (PKR)</th>
-        <th>NOTES / REMARKS</th>
+        <th>
+          <span class="th-filter-wrap">
+            <span>NOTES / REMARKS</span>
+            <button type="button" class="th-excel-filter-btn" data-remarks-filter-table="wages"
+              title="Filter Remarks (Excel-style)" aria-label="Filter Remarks">▾</button>
+          </span>
+        </th>
         <th style="text-align: center; width: 90px;">ACTION</th>
       </tr>
     `;
+    updateExcelRemarksFilterButtons();
 
     if (filteredAdvs.length === 0) {
       tbody.innerHTML = `
         <tr>
           <td colspan="7" style="text-align: center; padding: 2.2rem; color: var(--text-muted);">
-            Is period mein abhi koi Advance ya Return entry nahi hai. Ooper <strong>"💸 Advance / Return"</strong> se entry karein.
+            ${advRemActive ? `Active remarks filter se koi matching advance/return entry nahi mili. <button type="button" class="btn btn-secondary btn-xs" style="margin-left: 0.4rem;" onclick="clearExcelRemarksFilter('wages', true)">✕ Clear Remarks Filter</button>` : `Is period mein abhi koi Advance ya Return entry nahi hai. Ooper <strong>"💸 Advance / Return"</strong> se entry karein.`}
           </td>
         </tr>
       `;
@@ -20140,8 +20373,10 @@ function renderContractorWagesView() {
   }
 
   // VIEW 4: INDIVIDUAL CONTRACTOR EXCEL-STYLE WAGES SHEET
+  const wagesRemActive = isExcelRemarksFilterActive("wages");
   const rows = window.db.getContractorPaySplits(period, activeContName).filter(r =>
-    matchesMultiStyleSearch(searchQuery, [r.style_code, r.category, r.remarks, r.contractor_name])
+    matchesMultiStyleSearch(searchQuery, [r.style_code, r.category, r.remarks, r.contractor_name]) &&
+    (!wagesRemActive || matchesExcelRemarksFilter("wages", r.remarks || ""))
   );
 
   thead.innerHTML = `
@@ -20159,19 +20394,28 @@ function renderContractorWagesView() {
       <th style="text-align: right;">Other / Prev Rec</th>
       <th style="text-align: right;">Deduction Pcs</th>
       <th style="text-align: right;">Balance Pcs</th>
-      <th style="min-width: 180px;">Remarks</th>
+      <th style="min-width: 180px;">
+        <span class="th-filter-wrap">
+          <span>Remarks</span>
+          <button type="button" class="th-excel-filter-btn" data-remarks-filter-table="wages"
+            title="Filter Remarks (Excel-style)" aria-label="Filter Remarks">▾</button>
+        </span>
+      </th>
       <th style="width: 115px; text-align: center;">ACTIONS</th>
     </tr>
   `;
+  updateExcelRemarksFilterButtons();
 
   if (rows.length === 0) {
     tbody.innerHTML = `
       <tr>
         <td colspan="15" style="text-align: center; padding: 2.3rem; color: var(--text-muted);">
-          <strong>${escapeHtml(activeContName)}</strong> ke liye is period (${escapeHtml(period || '-')}) mein abhi koi style row nahi hai.
+          ${wagesRemActive
+            ? `Active remarks filter se <strong>${escapeHtml(activeContName)}</strong> ki koi matching style row nahi mili. <div style="margin-top: 0.5rem;"><button type="button" class="btn btn-secondary btn-xs" onclick="clearExcelRemarksFilter('wages', true)">✕ Clear Remarks Filter</button></div>`
+            : `<strong>${escapeHtml(activeContName)}</strong> ke liye is period (${escapeHtml(period || '-')}) mein abhi koi style row nahi hai.
           <div style="margin-top: 0.5rem;">
             <strong>"🔄 Load from Payment Sheet"</strong> dabayein ya <strong>"+ Add Style Row"</strong> se add karein.
-          </div>
+          </div>`}
         </td>
       </tr>
     `;
@@ -20333,10 +20577,1455 @@ function renderContractorWagesView() {
 }
 
 function switchContractorWagesSubTab(subTab) {
-  _wagesActiveSubTab = subTab || "all";
+  const next = subTab || "all";
+  if (next !== _wagesActiveSubTab) {
+    clearExcelRemarksFilter("wages", false);
+  }
+  _wagesActiveSubTab = next;
   renderContractorWagesView();
 }
 window.switchContractorWagesSubTab = switchContractorWagesSubTab;
+
+// ====================================================================
+// STYLE 360° — COMPLETE STYLE HISTORY, AUDIT, PRINT & WHATSAPP IMAGE
+// ====================================================================
+let _s360LastReport = null;
+let _s360Initialized = false;
+
+function initStyle360View() {
+  if (_s360Initialized) return;
+  const styleInp = document.getElementById("s360-style-input");
+  const catSel = document.getElementById("s360-category-select");
+  if (!styleInp || !catSel) return;
+  _s360Initialized = true;
+
+  attachUppercaseInputHandler("s360-style-input");
+
+  const runSearch = () => {
+    renderStyle360View();
+  };
+
+  document.getElementById("btn-s360-search")?.addEventListener("click", runSearch);
+  styleInp.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      runSearch();
+    }
+  });
+  styleInp.addEventListener("change", runSearch);
+  catSel.addEventListener("change", () => {
+    if ((styleInp.value || "").trim()) runSearch();
+  });
+
+  document.getElementById("btn-s360-clear")?.addEventListener("click", () => {
+    styleInp.value = "";
+    catSel.value = "";
+    _s360LastReport = null;
+    renderStyle360View();
+    styleInp.focus();
+  });
+
+  document.getElementById("btn-s360-print")?.addEventListener("click", printStyle360Report);
+  document.getElementById("btn-s360-whatsapp")?.addEventListener("click", openStyle360WhatsAppModal);
+
+  // WhatsApp Preview Modal controls
+  const closeWa = () => closeModal("modal-style360-whatsapp");
+  document.getElementById("btn-s360-wa-close")?.addEventListener("click", closeWa);
+  document.getElementById("btn-s360-wa-cancel")?.addEventListener("click", closeWa);
+  document.getElementById("btn-s360-wa-download")?.addEventListener("click", downloadStyle360WhatsAppPng);
+  document.getElementById("btn-s360-wa-copy")?.addEventListener("click", copyStyle360WhatsAppPng);
+
+  populateStyle360Datalist();
+}
+
+function getAllUniqueStylesFor360() {
+  const codeSet = new Map();
+  const addCode = (val) => {
+    const clean = String(val || "").trim();
+    if (!clean) return;
+    const key = clean.toUpperCase();
+    if (!codeSet.has(key)) codeSet.set(key, key);
+  };
+
+  (window.db?.getMasterInventory?.() || []).forEach(r => addCode(r.style_code));
+  (window.db?.getReceivingLogs?.() || []).forEach(r => addCode(r.style_code));
+  (window.db?.getDispatchLogs?.() || []).forEach(r => addCode(r.style_code));
+  (window.db?.getWorkDistribution?.() || []).forEach(r => addCode(r.style_code));
+  (window.db?.getPaymentSheets?.() || []).forEach(r => addCode(r.style_code));
+  (window.db?.getDesignerSamples?.() || []).forEach(r => addCode(r.style_code));
+  (window.db?.getContractorPaySplits?.(null, null) || []).forEach(r => addCode(r.style_code));
+  (window.db?.getPendingStylesPipeline?.() || []).forEach(r => addCode(r.style_code));
+  (window.db?.getFinalStyles?.() || []).forEach(r => addCode(r.style_code));
+
+  return Array.from(codeSet.values()).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
+function populateStyle360Datalist() {
+  const datalist = document.getElementById("s360-styles-datalist");
+  if (!datalist) return;
+  const styles = getAllUniqueStylesFor360();
+  datalist.innerHTML = styles.map(s => `<option value="${escapeHtml(s)}">`).join("");
+}
+
+function selectStyle360(styleCode, category = "") {
+  const styleInp = document.getElementById("s360-style-input");
+  const catSel = document.getElementById("s360-category-select");
+  if (styleInp) styleInp.value = String(styleCode || "").trim().toUpperCase();
+  if (catSel) catSel.value = String(category || "").trim().toUpperCase();
+  renderStyle360View();
+}
+window.selectStyle360 = selectStyle360;
+
+function openStyle360(styleCode, category = "") {
+  switchTab("style-lookup");
+  selectStyle360(styleCode, category);
+}
+window.openStyle360 = openStyle360;
+
+function jumpFromStyle360(targetTab, styleCode, category = "") {
+  const code = String(styleCode || "").trim().toUpperCase();
+  const cat = String(category || "").trim().toUpperCase();
+  if (!code) return;
+
+  if (targetTab === "smart-audit") {
+    switchTab("payment-sheet");
+    setTimeout(() => {
+      const s = document.getElementById("audit-input-style");
+      const c = document.getElementById("audit-input-category");
+      if (s) s.value = code;
+      if (c && cat) c.value = cat;
+      if (typeof runSmartStyleAudit === "function") {
+        runSmartStyleAudit(code, cat || "SHIRT", true);
+      }
+    }, 60);
+    return;
+  }
+
+  switchTab(targetTab);
+  setTimeout(() => {
+    if (targetTab === "master-inventory") {
+      const inp = document.getElementById("master-search-input");
+      if (inp) inp.value = code;
+      if (typeof renderMasterInventory === "function") renderMasterInventory();
+    } else if (targetTab === "receiving-log") {
+      const inp = document.getElementById("rec-search-input");
+      if (inp) inp.value = code;
+      if (typeof renderReceivingLog === "function") renderReceivingLog();
+    } else if (targetTab === "dispatch-log") {
+      const inp = document.getElementById("dis-search-input");
+      if (inp) inp.value = code;
+      if (typeof renderDispatchLog === "function") renderDispatchLog();
+    } else if (targetTab === "designer-samples") {
+      const inp = document.getElementById("ds-search-input");
+      if (inp) inp.value = code;
+      if (typeof renderDesignerSamples === "function") renderDesignerSamples();
+    } else if (targetTab === "work-distribution") {
+      const pSel = document.getElementById("select-dist-period");
+      if (pSel && Array.from(pSel.options).some(o => o.value === "all")) pSel.value = "all";
+      const inp = document.getElementById("search-dist-input");
+      if (inp) inp.value = code;
+      if (typeof renderWorkDistribution === "function") renderWorkDistribution();
+    } else if (targetTab === "pending-styles") {
+      const inp = document.getElementById("ps-search-input");
+      if (inp) inp.value = code;
+      if (typeof renderPendingStylesView === "function") renderPendingStylesView();
+    } else if (targetTab === "final-style") {
+      const inp = document.getElementById("daily-search-input");
+      if (inp) inp.value = code;
+      if (typeof renderFinalStyleSheet === "function") renderFinalStyleSheet();
+    } else if (targetTab === "payment-sheet") {
+      const inp = document.getElementById("payment-search-input");
+      if (inp) inp.value = code;
+      if (typeof renderPaymentSheet === "function") renderPaymentSheet();
+    } else if (targetTab === "contractor-wages") {
+      const inp = document.getElementById("wages-search-input");
+      if (inp) inp.value = code;
+      if (typeof renderContractorWagesView === "function") renderContractorWagesView();
+    }
+  }, 60);
+}
+window.jumpFromStyle360 = jumpFromStyle360;
+
+function buildStyle360Report(styleCodeRaw, categoryRaw = "") {
+  const cleanCode = String(styleCodeRaw || "").trim().toLowerCase();
+  if (!cleanCode) return null;
+  const cleanCat = String(categoryRaw || "").trim().toLowerCase();
+
+  const norm = (v) => String(v || "").trim().toLowerCase();
+  const normCat = (v) => String(v || "").trim().toUpperCase() || "SHIRT";
+  const matchStyle = (v) => norm(v) === cleanCode;
+  const matchCat = (v) => !cleanCat || norm(v) === cleanCat;
+
+  const db = window.db;
+  const allMaster = (db?.getMasterInventory?.() || []).filter(r => matchStyle(r.style_code));
+  const allDist = (db?.getWorkDistribution?.() || []).filter(r => matchStyle(r.style_code));
+  const allRec = (db?.getReceivingLogs?.() || []).filter(r => matchStyle(r.style_code));
+  const allDis = (db?.getDispatchLogs?.() || []).filter(r => matchStyle(r.style_code));
+  const allPay = (db?.getPaymentSheets?.() || []).filter(r => matchStyle(r.style_code));
+  const allDesigner = (db?.getDesignerSamples?.() || []).filter(r => matchStyle(r.style_code));
+  const allSplitsGlobal = db?.getContractorPaySplits?.(null, null) || [];
+  const allSplits = allSplitsGlobal.filter(r => matchStyle(r.style_code));
+  const allPending = (db?.getPendingStylesPipeline?.() || []).filter(r => matchStyle(r.style_code));
+  const allDaily = (db?.getFinalStyles?.() || []).filter(r => matchStyle(r.style_code));
+
+  // Collect all categories that exist for this style (across every module)
+  const catSet = new Set();
+  allMaster.forEach(r => catSet.add(normCat(r.category)));
+  allDist.forEach(r => catSet.add(normCat(r.item || r.category)));
+  allRec.forEach(r => catSet.add(normCat(r.category)));
+  allDis.forEach(r => catSet.add(normCat(r.category)));
+  allPay.forEach(r => catSet.add(normCat(r.category || r.working)));
+  allDesigner.forEach(r => catSet.add(normCat(r.item_type)));
+  allSplits.forEach(r => catSet.add(normCat(r.category)));
+  allPending.forEach(r => catSet.add(normCat(r.category)));
+  allDaily.forEach(r => catSet.add(normCat(r.category)));
+  const availableCategories = Array.from(catSet).sort();
+
+  // Filtered rows according to selected category
+  const masterRows = allMaster.filter(r => matchCat(r.category));
+  const distRows = allDist.filter(r => matchCat(r.item || r.category)).sort((a, b) => (parseInt(a.sr_no, 10) || 0) - (parseInt(b.sr_no, 10) || 0));
+  const recRows = allRec.filter(r => matchCat(r.category)).sort((a, b) => (parseInt(a.sr_no, 10) || parseInt(a.id, 10) || 0) - (parseInt(b.sr_no, 10) || parseInt(b.id, 10) || 0));
+  const disRows = allDis.filter(r => matchCat(r.category)).sort((a, b) => (parseInt(a.sr_no, 10) || parseInt(a.id, 10) || 0) - (parseInt(b.sr_no, 10) || parseInt(b.id, 10) || 0));
+  const payRows = allPay.filter(r => matchCat(r.category || r.working)).sort((a, b) => String(a.period || "").localeCompare(String(b.period || "")) || ((parseInt(a.sr_no, 10) || 0) - (parseInt(b.sr_no, 10) || 0)));
+  const designerRows = allDesigner.filter(r => matchCat(r.item_type)).sort((a, b) => (parseInt(a.sr_no, 10) || parseInt(a.id, 10) || 0) - (parseInt(b.sr_no, 10) || parseInt(b.id, 10) || 0));
+  const splitRows = allSplits.filter(r => matchCat(r.category));
+  const pendingRows = allPending.filter(r => matchCat(r.category));
+  const dailyRows = allDaily.filter(r => matchCat(r.category));
+
+  const hasAnyRecord = (
+    masterRows.length + distRows.length + recRows.length + disRows.length +
+    payRows.length + designerRows.length + splitRows.length + pendingRows.length + dailyRows.length
+  ) > 0;
+
+  const displayStyleCode = (
+    masterRows[0]?.style_code ||
+    allMaster[0]?.style_code ||
+    distRows[0]?.style_code ||
+    recRows[0]?.style_code ||
+    disRows[0]?.style_code ||
+    payRows[0]?.style_code ||
+    designerRows[0]?.style_code ||
+    splitRows[0]?.style_code ||
+    styleCodeRaw.trim()
+  ).toUpperCase();
+
+  // Compute strict per-category rollups so Shirt & Dupatta payment/cut numbers never mix!
+  const activeCats = cleanCat ? [cleanCat.toUpperCase()] : availableCategories;
+  let cutQty = 0;
+  let totalPaidPcs = 0;
+  let currentSheetProdPcs = 0;
+  let prevPaidPcs = 0;
+  let remainingUnpaidPcs = 0;
+  const dorieFindings = [];
+  const floorFindings = [];
+  const overdueAlerts = [];
+  const categoryBreakdown = [];
+
+  activeCats.forEach(cat => {
+    const cLow = cat.toLowerCase();
+    const cMaster = allMaster.filter(r => norm(r.category) === cLow);
+    const cDist = allDist.filter(r => norm(r.item || r.category) === cLow);
+    const cRec = allRec.filter(r => norm(r.category) === cLow);
+    const cDis = allDis.filter(r => norm(r.category) === cLow);
+    const cPay = allPay.filter(r => norm(r.category || r.working) === cLow);
+    const cDes = allDesigner.filter(r => norm(r.item_type) === cLow);
+
+    const audit = db?.auditStylePaymentHistory ? db.auditStylePaymentHistory(displayStyleCode, cat) : null;
+    const cCut = cMaster.reduce((s, r) => s + (Number(r.cut_qty) || 0), 0) ||
+      (audit ? Number(audit.cut_qty) || 0 : 0) ||
+      Math.max(0, ...cRec.map(r => Number(r.cut_qty) || 0), ...cPay.map(r => Number(r.cut_qty || r.total_pcs) || 0));
+    const cDistQty = cDist.reduce((s, r) => s + (Number(r.pcs_qty) || 0), 0);
+    const cRecQty = cRec.length > 0 ? cRec.reduce((s, r) => s + (Number(r.received_qty) || 0), 0) : cMaster.reduce((s, r) => s + (Number(r.received_qty) || 0), 0);
+    const cDisQty = cDis.length > 0 ? cDis.reduce((s, r) => s + (Number(r.dispatch_qty) || 0), 0) : cMaster.reduce((s, r) => s + (Number(r.dispatch_from_hemb) || 0), 0);
+    const cStockBal = cMaster.length > 0 ? cMaster.reduce((s, r) => s + (Number(r.balance_from_stock) || 0), 0) : Math.max(0, cCut - cRecQty);
+    const cHembBal = cMaster.length > 0 ? cMaster.reduce((s, r) => s + (Number(r.balance_from_hemb) || 0), 0) : Math.max(0, cRecQty - cDisQty);
+    const cPaid = audit ? (Number(audit.total_paid_pcs) || 0) : cPay.reduce((s, r) => s + (parseInt(r.prod_pcs_qty != null ? r.prod_pcs_qty : r.paid_pcs, 10) || 0), 0);
+    const cCurrProd = audit ? (Number(audit.current_sheet_prod_pcs) || 0) : cPaid;
+    const cPrevPaid = audit ? (Number(audit.previous_sheets_paid_pcs) || 0) : 0;
+    const cUnpaid = Math.max(0, cCut - cPaid);
+    const cDesQty = cDes.reduce((s, r) => s + (parseInt(r.qty, 10) || 1), 0);
+
+    cutQty += cCut;
+    totalPaidPcs += cPaid;
+    currentSheetProdPcs += cCurrProd;
+    prevPaidPcs += cPrevPaid;
+    remainingUnpaidPcs += cUnpaid;
+
+    if (audit?.dorie_findings?.length) {
+      audit.dorie_findings.forEach(f => dorieFindings.push({ ...f, category: cat }));
+    }
+    if (audit?.floor_findings?.length) {
+      audit.floor_findings.forEach(f => floorFindings.push({ ...f, category: cat }));
+    }
+    cMaster.forEach(m => {
+      if (m.target_date && m.overdue_info && (cStockBal > 0 || cHembBal > 0)) {
+        overdueAlerts.push({
+          category: cat,
+          target_date: m.target_date,
+          status: m.overdue_info.status,
+          badgeText: m.overdue_info.badgeText
+        });
+      }
+    });
+
+    categoryBreakdown.push({
+      category: cat,
+      contractor: cMaster[0]?.contractor_name || cDist[0]?.contractor_name || cPay[0]?.contractor_name || "-",
+      cut_qty: cCut,
+      dist_qty: cDistQty,
+      rec_qty: cRecQty,
+      stock_bal: cStockBal,
+      dis_qty: cDisQty,
+      hemb_bal: cHembBal,
+      paid_pcs: cPaid,
+      unpaid_pcs: cUnpaid,
+      designer_pcs: cDesQty
+    });
+  });
+
+  const totalDistQty = distRows.reduce((s, r) => s + (Number(r.pcs_qty) || 0), 0);
+  const totalDistAmount = distRows.reduce((s, r) => {
+    const qty = Number(r.pcs_qty) || 0;
+    const rate = Number(r.rate) || 0;
+    return s + (r.total_amount != null && !isNaN(Number(r.total_amount)) ? Number(r.total_amount) : qty * rate);
+  }, 0);
+  const totalRecQty = recRows.length > 0 ? recRows.reduce((s, r) => s + (Number(r.received_qty) || 0), 0) : masterRows.reduce((s, r) => s + (Number(r.received_qty) || 0), 0);
+  const totalDisQty = disRows.length > 0 ? disRows.reduce((s, r) => s + (Number(r.dispatch_qty) || 0), 0) : masterRows.reduce((s, r) => s + (Number(r.dispatch_from_hemb) || 0), 0);
+  const stockBal = masterRows.length > 0 ? masterRows.reduce((s, r) => s + (Number(r.balance_from_stock) || 0), 0) : Math.max(0, cutQty - totalRecQty);
+  const hembBal = masterRows.length > 0 ? masterRows.reduce((s, r) => s + (Number(r.balance_from_hemb) || 0), 0) : Math.max(0, totalRecQty - totalDisQty);
+  const totalBal = stockBal + hembBal;
+  const totalDeductionPcs = payRows.reduce((s, r) => s + (parseInt(r.deduction_pcs != null ? r.deduction_pcs : r.deducted_pcs, 10) || 0), 0);
+  const totalDesignerPcs = designerRows.reduce((s, r) => s + (parseInt(r.qty, 10) || 1), 0);
+  const movedDesignerPcs = designerRows.filter(r => Boolean(r.moved_to_stock)).reduce((s, r) => s + (parseInt(r.qty, 10) || 1), 0);
+  const pendingDesignerPcs = Math.max(0, totalDesignerPcs - movedDesignerPcs);
+
+  // Unique rates & contractors summary
+  const rateSet = Array.from(new Set(distRows.map(r => Number(r.rate) || 0).filter(v => v > 0)));
+  const contractorSet = new Set();
+  masterRows.forEach(r => { if (r.contractor_name && r.contractor_name !== "-") contractorSet.add(r.contractor_name.trim()); });
+  distRows.forEach(r => { if (r.contractor_name && r.contractor_name !== "-") contractorSet.add(r.contractor_name.trim()); });
+  recRows.forEach(r => { const c = resolveLogContractor(r); if (c && c !== "-") contractorSet.add(c.trim()); });
+  disRows.forEach(r => { const c = resolveLogContractor(r); if (c && c !== "-") contractorSet.add(c.trim()); });
+  payRows.forEach(r => { if (r.contractor_name && r.contractor_name !== "-") contractorSet.add(r.contractor_name.trim()); });
+  splitRows.forEach(r => { if (r.contractor_name && r.contractor_name !== "-") contractorSet.add(r.contractor_name.trim()); });
+
+  // Wages split computed rows
+  const wagesRows = splitRows.map(r => {
+    const periodSplits = allSplitsGlobal.filter(s => norm(s.period) === norm(r.period));
+    const m = db?.computeContractorPayRowMetrics ? db.computeContractorPayRowMetrics(r, periodSplits) : {};
+    return {
+      ...r,
+      _m: m
+    };
+  });
+
+  const paidPct = cutQty > 0 ? Math.min(100, Math.round((totalPaidPcs / cutQty) * 100)) : (totalPaidPcs > 0 ? 100 : 0);
+  const isFullyPaid = cutQty > 0 && totalPaidPcs >= cutQty;
+  const isOverpaid = cutQty > 0 && totalPaidPcs > cutQty;
+
+  return {
+    style_code: displayStyleCode,
+    selected_category: cleanCat ? cleanCat.toUpperCase() : "",
+    available_categories: availableCategories,
+    has_any_record: hasAnyRecord,
+    contractors: Array.from(contractorSet),
+    rates: rateSet,
+    kpis: {
+      cut_qty: cutQty,
+      dist_qty: totalDistQty,
+      dist_amount: totalDistAmount,
+      rec_qty: totalRecQty,
+      stock_bal: stockBal,
+      dis_qty: totalDisQty,
+      hemb_bal: hembBal,
+      total_bal: totalBal,
+      curr_prod_pcs: currentSheetProdPcs,
+      prev_paid_pcs: prevPaidPcs,
+      total_paid_pcs: totalPaidPcs,
+      total_deduction_pcs: totalDeductionPcs,
+      remaining_unpaid_pcs: remainingUnpaidPcs,
+      unpaid_vs_dispatched: Math.max(0, totalDisQty - totalPaidPcs),
+      paid_pct: paidPct,
+      is_fully_paid: isFullyPaid,
+      is_overpaid: isOverpaid,
+      designer_total: totalDesignerPcs,
+      designer_moved: movedDesignerPcs,
+      designer_pending: pendingDesignerPcs
+    },
+    alerts: {
+      dorie: dorieFindings,
+      floor: floorFindings,
+      overdue: overdueAlerts
+    },
+    category_breakdown: categoryBreakdown,
+    master_rows: masterRows,
+    dist_rows: distRows,
+    rec_rows: recRows,
+    dis_rows: disRows,
+    pay_rows: payRows,
+    wages_rows: wagesRows,
+    designer_rows: designerRows,
+    pending_rows: pendingRows,
+    daily_rows: dailyRows
+  };
+}
+
+function renderStyle360View() {
+  initStyle360View();
+  populateStyle360Datalist();
+
+  const container = document.getElementById("s360-results-container");
+  const pillsBox = document.getElementById("s360-category-pills");
+  const badgeEl = document.getElementById("s360-status-badge");
+  const printBtn = document.getElementById("btn-s360-print");
+  const waBtn = document.getElementById("btn-s360-whatsapp");
+  if (!container) return;
+
+  const rawCode = (document.getElementById("s360-style-input")?.value || "").trim();
+  const rawCat = (document.getElementById("s360-category-select")?.value || "").trim();
+
+  if (!rawCode) {
+    _s360LastReport = null;
+    if (pillsBox) pillsBox.style.display = "none";
+    if (badgeEl) badgeEl.style.display = "none";
+    if (printBtn) printBtn.disabled = true;
+    if (waBtn) waBtn.disabled = true;
+
+    const allStyles = getAllUniqueStylesFor360();
+    const recentMaster = (window.db?.getMasterInventory?.() || []).slice(-18).reverse();
+    const chipCodes = Array.from(new Set([
+      ...recentMaster.map(m => String(m.style_code || "").trim().toUpperCase()),
+      ...allStyles.slice(0, 18)
+    ].filter(Boolean))).slice(0, 18);
+
+    container.innerHTML = `
+      <div class="s360-empty-card">
+        <div style="font-size: 2.3rem;">🔎</div>
+        <h3>Kisi bhi Style ka poora 360° record ek click mein dekhein</h3>
+        <p>Ooper <strong>Style Code</strong> type karein (aur chaho to Category select karein — ya <strong>All Categories</strong> chhor dein taake Shirt, Dupatta, Trouser sab ek saath show hon). Neeche quick styles par click karke bhi test kar saktay hain:</p>
+        ${chipCodes.length > 0 ? `
+          <div class="s360-recent-chips">
+            ${chipCodes.map(c => `<button type="button" class="s360-recent-chip" onclick="selectStyle360('${escapeHtml(c).replace(/'/g, "\\'")}', '')">${escapeHtml(c)}</button>`).join("")}
+          </div>
+        ` : `<p style="margin-top: 0.5rem;"><em>Abhi database mein koi styles mojood nahi hain.</em></p>`}
+      </div>
+    `;
+    return;
+  }
+
+  const report = buildStyle360Report(rawCode, rawCat);
+  _s360LastReport = report && report.has_any_record ? report : null;
+
+  if (printBtn) printBtn.disabled = !_s360LastReport;
+  if (waBtn) waBtn.disabled = !_s360LastReport;
+
+  // Render dynamic category pills so user can switch All / Shirt / Dupatta in 1 click
+  if (pillsBox) {
+    if (report && report.available_categories.length > 0) {
+      const safeCodeJs = escapeHtml(report.style_code).replace(/'/g, "\\'");
+      pillsBox.style.display = "flex";
+      pillsBox.innerHTML = `<span class="s360-pill-label">Available Categories:</span>` +
+        `<button type="button" class="s360-pill-btn ${!report.selected_category ? 'active' : ''}" onclick="selectStyle360('${safeCodeJs}', '')">All (${report.available_categories.length})</button>` +
+        report.available_categories.map(cat =>
+          `<button type="button" class="s360-pill-btn ${report.selected_category === cat ? 'active' : ''}" onclick="selectStyle360('${safeCodeJs}', '${escapeHtml(cat).replace(/'/g, "\\'")}')">${escapeHtml(cat)}</button>`
+        ).join("");
+    } else {
+      pillsBox.style.display = "none";
+    }
+  }
+
+  if (!report || !report.has_any_record) {
+    if (badgeEl) {
+      badgeEl.style.display = "inline-flex";
+      badgeEl.textContent = "Not Found";
+    }
+    container.innerHTML = `
+      <div class="s360-empty-card">
+        <div style="font-size: 2.1rem;">📭</div>
+        <h3>"${escapeHtml(rawCode.toUpperCase())}"${rawCat ? ` (${escapeHtml(rawCat.toUpperCase())})` : ""} ka koi record nahi mila</h3>
+        <p>Style code ki spelling check karein ya Category ko <strong>"All Categories"</strong> par set karke dobara search karein.</p>
+        ${rawCat ? `<button type="button" class="btn btn-primary btn-sm" onclick="selectStyle360('${escapeHtml(rawCode.toUpperCase()).replace(/'/g, "\\'")}', '')">All Categories mein dekhein</button>` : ""}
+      </div>
+    `;
+    return;
+  }
+
+  const k = report.kpis;
+  const safeCodeJs = escapeHtml(report.style_code).replace(/'/g, "\\'");
+  const safeCatJs = escapeHtml(report.selected_category || "").replace(/'/g, "\\'");
+
+  if (badgeEl) {
+    badgeEl.style.display = "inline-flex";
+    badgeEl.textContent = k.is_fully_paid ? "✓ Fully Paid" : (k.total_paid_pcs > 0 ? `Partial (${k.paid_pct}%)` : "Unpaid");
+  }
+
+  // Alerts section
+  const alertCards = [];
+  if (k.is_overpaid) {
+    alertCards.push(`<div class="s360-alert is-danger"><span>⚠️</span><div><strong>Overpayment Alert!</strong> Paid pcs (<strong>${k.total_paid_pcs.toLocaleString()}</strong>) cut qty (<strong>${k.cut_qty.toLocaleString()}</strong>) se <strong>${(k.total_paid_pcs - k.cut_qty).toLocaleString()} pcs</strong> zyada hain — please Payment Sheet verify karein.</div></div>`);
+  } else if (k.is_fully_paid) {
+    alertCards.push(`<div class="s360-alert is-ok"><span>🎉</span><div><strong>100% Fully Paid / Closed!</strong> Total ${k.total_paid_pcs.toLocaleString()} / ${k.cut_qty.toLocaleString()} pcs ki payment clear ho chuki hai.</div></div>`);
+  } else if (k.total_paid_pcs > 0) {
+    alertCards.push(`<div class="s360-alert is-warn"><span>⚡</span><div><strong>Partial Payment:</strong> <strong>${k.total_paid_pcs.toLocaleString()}</strong> pcs paid ho chukay hain, <strong>${k.remaining_unpaid_pcs.toLocaleString()}</strong> pcs baaki hain (vs Cut Qty).</div></div>`);
+  } else {
+    alertCards.push(`<div class="s360-alert is-info"><span>ℹ️</span><div><strong>No Payment Recorded Yet:</strong> Payment Sheet mein abhi tak is style ki koi payment entry nahi mili.</div></div>`);
+  }
+
+  if (report.alerts.dorie.length > 0) {
+    const details = report.alerts.dorie.map(f => `<strong>${escapeHtml(f.category)}</strong>: ${Number(f.pcs || 0).toLocaleString()} pcs (${escapeHtml(f.period)})`).join(" • ");
+    alertCards.push(`<div class="s360-alert is-danger"><span>🧵</span><div><strong>DORIE Claim Found!</strong> ${details}</div></div>`);
+  }
+  if (report.alerts.floor.length > 0) {
+    const details = report.alerts.floor.map(f => `<strong>${escapeHtml(f.floor_name)}</strong> (${escapeHtml(f.category)}, ${Number(f.pcs || 0).toLocaleString()} pcs${f.challan ? `, Ch #${escapeHtml(f.challan)}` : ""})`).join(" • ");
+    alertCards.push(`<div class="s360-alert is-warn"><span>🏢</span><div><strong>Other Floor Transfer Alert:</strong> ${details}</div></div>`);
+  }
+  const activeOverdue = report.alerts.overdue.filter(a => a.status === "overdue" || a.status === "due_soon" || a.status === "due_today");
+  if (activeOverdue.length > 0) {
+    const details = activeOverdue.map(a => `${escapeHtml(a.category)}: ${escapeHtml(a.badgeText)} (Due ${escapeHtml(a.target_date)})`).join(" • ");
+    const isHardOverdue = activeOverdue.some(a => a.status === "overdue");
+    alertCards.push(`<div class="s360-alert ${isHardOverdue ? 'is-danger' : 'is-warn'}"><span>⏰</span><div><strong>Delivery Deadline Alert:</strong> ${details}</div></div>`);
+  }
+
+  // Category Breakdown Section (shown when >1 categories exist)
+  const catBreakdownHtml = report.category_breakdown.length > 1 ? `
+    <div class="s360-section">
+      <div class="s360-section-head">
+        <div class="s360-section-title">📊 Category-Wise Summary (${report.category_breakdown.length})</div>
+        <div class="s360-section-meta">Kisi category row par click karke filter karein</div>
+      </div>
+      <div class="table-responsive">
+        <table class="s360-table">
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Contractor</th>
+              <th class="s360-num">Cut Qty</th>
+              <th class="s360-num">Distributed</th>
+              <th class="s360-num">Received</th>
+              <th class="s360-num">Stock Bal</th>
+              <th class="s360-num">Dispatched</th>
+              <th class="s360-num">H-Emb Bal</th>
+              <th class="s360-num">Paid Pcs</th>
+              <th class="s360-num">Unpaid Bal</th>
+              <th class="s360-num">Designer</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${report.category_breakdown.map(c => `
+              <tr style="cursor: pointer;" onclick="selectStyle360('${safeCodeJs}', '${escapeHtml(c.category).replace(/'/g, "\\'")}')" title="Click to filter ${escapeHtml(c.category)}">
+                <td><span class="badge-tag inline">${escapeHtml(c.category)}</span></td>
+                <td><strong>${escapeHtml(c.contractor)}</strong></td>
+                <td class="s360-num"><strong>${c.cut_qty.toLocaleString()}</strong></td>
+                <td class="s360-num">${c.dist_qty.toLocaleString()}</td>
+                <td class="s360-num" style="color: #0ea5e9; font-weight: 700;">${c.rec_qty.toLocaleString()}</td>
+                <td class="s360-num" style="color: ${c.stock_bal > 0 ? '#f43f5e' : '#10b981'}; font-weight: 700;">${c.stock_bal.toLocaleString()}</td>
+                <td class="s360-num" style="color: #6366f1; font-weight: 700;">${c.dis_qty.toLocaleString()}</td>
+                <td class="s360-num" style="color: ${c.hemb_bal > 0 ? '#f43f5e' : '#10b981'}; font-weight: 700;">${c.hemb_bal.toLocaleString()}</td>
+                <td class="s360-num" style="color: #10b981; font-weight: 800;">${c.paid_pcs.toLocaleString()}</td>
+                <td class="s360-num" style="color: ${c.unpaid_pcs > 0 ? '#f43f5e' : '#10b981'}; font-weight: 800;">${c.unpaid_pcs.toLocaleString()}</td>
+                <td class="s360-num">${c.designer_pcs.toLocaleString()}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  ` : "";
+
+  // Distribution Section
+  const distSectionHtml = `
+    <div class="s360-section">
+      <div class="s360-section-head">
+        <div class="s360-section-title">📑 Work Distribution &amp; Rates <span class="badge-tag inline">${report.dist_rows.length}</span></div>
+        <div class="s360-section-meta">
+          <span>Qty: ${k.dist_qty.toLocaleString()} pcs</span>
+          <span>• Value: Rs. ${Math.round(k.dist_amount).toLocaleString()}</span>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('work-distribution', '${safeCodeJs}', '${safeCatJs}')">Open Tab ↗</button>
+        </div>
+      </div>
+      ${report.dist_rows.length === 0 ? `<div class="s360-section-empty">Is style ki koi Work Distribution entry nahi mili.</div>` : `
+        <div class="table-responsive">
+          <table class="s360-table">
+            <thead>
+              <tr>
+                <th class="s360-center">#</th>
+                <th>Dist Date / Period</th>
+                <th>Category</th>
+                <th>Contractor</th>
+                <th class="s360-center">Floor</th>
+                <th class="s360-num">Pcs Qty</th>
+                <th class="s360-num">Rate</th>
+                <th class="s360-num">Total (Rs.)</th>
+                <th>Remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${report.dist_rows.map((r, i) => {
+                const qty = Number(r.pcs_qty) || 0;
+                const rate = Number(r.rate) || 0;
+                const tot = (r.total_amount != null && !isNaN(Number(r.total_amount))) ? Number(r.total_amount) : qty * rate;
+                return `
+                  <tr>
+                    <td class="s360-center">${i + 1}</td>
+                    <td style="white-space: nowrap;">${escapeHtml(r.dist_date || r.period || "-")}</td>
+                    <td><span class="badge-tag inline">${escapeHtml(r.item || r.category || "SHIRT")}</span></td>
+                    <td><strong>${escapeHtml(r.contractor_name || "-")}</strong></td>
+                    <td class="s360-center">${escapeHtml(r.floor || "-")}</td>
+                    <td class="s360-num"><strong>${qty.toLocaleString()}</strong></td>
+                    <td class="s360-num">Rs. ${rate.toLocaleString()}</td>
+                    <td class="s360-num" style="color: #10b981; font-weight: 700;">Rs. ${Math.round(tot).toLocaleString()}</td>
+                    <td>${escapeHtml(r.remarks || "-")}</td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="5" style="text-align: right;">Total Distribution:</td>
+                <td class="s360-num">${k.dist_qty.toLocaleString()}</td>
+                <td></td>
+                <td class="s360-num">Rs. ${Math.round(k.dist_amount).toLocaleString()}</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      `}
+    </div>
+  `;
+
+  // Receiving Section
+  const recSectionHtml = `
+    <div class="s360-section">
+      <div class="s360-section-head">
+        <div class="s360-section-title">📥 Inward Receiving Challans <span class="badge-tag inline">${report.rec_rows.length}</span></div>
+        <div class="s360-section-meta">
+          <span>Received: ${k.rec_qty.toLocaleString()} pcs</span>
+          <span>• Stock Bal: ${k.stock_bal.toLocaleString()} pcs</span>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('receiving-log', '${safeCodeJs}', '${safeCatJs}')">Open Tab ↗</button>
+        </div>
+      </div>
+      ${report.rec_rows.length === 0 ? `<div class="s360-section-empty">Is style ka abhi koi Receiving challan record nahi hua.</div>` : `
+        <div class="table-responsive">
+          <table class="s360-table">
+            <thead>
+              <tr>
+                <th class="s360-center">SR</th>
+                <th>Date Receive</th>
+                <th>Challan #</th>
+                <th>Category</th>
+                <th>Contractor</th>
+                <th class="s360-num">Cut Order</th>
+                <th class="s360-num">Received Qty</th>
+                <th>Remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${report.rec_rows.map(r => `
+                <tr>
+                  <td class="s360-center" style="font-family: var(--font-mono);">${escapeHtml(r.sr_no || r.id || "-")}</td>
+                  <td style="white-space: nowrap;">${escapeHtml(r.date_receive || "-")}</td>
+                  <td style="font-family: var(--font-mono); font-weight: 700;">${escapeHtml(r.challan_rec || "-")}</td>
+                  <td><span class="badge-tag inline">${escapeHtml(r.category || "SHIRT")}</span></td>
+                  <td><strong>${escapeHtml(resolveLogContractor(r) || "-")}</strong></td>
+                  <td class="s360-num">${(Number(r.cut_qty) || 0).toLocaleString()}</td>
+                  <td class="s360-num" style="color: #0ea5e9; font-weight: 800;">${(Number(r.received_qty) || 0).toLocaleString()}</td>
+                  <td>${escapeHtml(r.remarks || "-")}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="6" style="text-align: right;">Total Received (${report.rec_rows.length} challans):</td>
+                <td class="s360-num" style="color: #0ea5e9;">${report.rec_rows.reduce((s, r) => s + (Number(r.received_qty) || 0), 0).toLocaleString()}</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      `}
+    </div>
+  `;
+
+  // Dispatch Section
+  const disSectionHtml = `
+    <div class="s360-section">
+      <div class="s360-section-head">
+        <div class="s360-section-title">📤 Outward Dispatch Challans <span class="badge-tag inline">${report.dis_rows.length}</span></div>
+        <div class="s360-section-meta">
+          <span>Dispatched: ${k.dis_qty.toLocaleString()} pcs</span>
+          <span>• H-Emb Bal: ${k.hemb_bal.toLocaleString()} pcs</span>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('dispatch-log', '${safeCodeJs}', '${safeCatJs}')">Open Tab ↗</button>
+        </div>
+      </div>
+      ${report.dis_rows.length === 0 ? `<div class="s360-section-empty">Is style ka abhi koi Dispatch challan record nahi hua.</div>` : `
+        <div class="table-responsive">
+          <table class="s360-table">
+            <thead>
+              <tr>
+                <th class="s360-center">SR</th>
+                <th>Date Dispatch</th>
+                <th>Challan #</th>
+                <th>Category</th>
+                <th>Contractor</th>
+                <th class="s360-num">Cut Qty</th>
+                <th class="s360-num">Dispatch Qty</th>
+                <th>Status / Remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${report.dis_rows.map(r => `
+                <tr>
+                  <td class="s360-center" style="font-family: var(--font-mono);">${escapeHtml(r.sr_no || r.id || "-")}</td>
+                  <td style="white-space: nowrap;">${escapeHtml(r.date_dispatch || "-")}</td>
+                  <td style="font-family: var(--font-mono); font-weight: 700;">${escapeHtml(r.challan_dis || "-")}</td>
+                  <td><span class="badge-tag inline">${escapeHtml(r.category || "SHIRT")}</span></td>
+                  <td><strong>${escapeHtml(resolveLogContractor(r) || "-")}</strong></td>
+                  <td class="s360-num">${(Number(r.cut_qty) || 0).toLocaleString()}</td>
+                  <td class="s360-num" style="color: #6366f1; font-weight: 800;">${(Number(r.dispatch_qty) || 0).toLocaleString()}</td>
+                  <td>${escapeHtml(r.remarks || "-")}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="6" style="text-align: right;">Total Dispatched (${report.dis_rows.length} challans):</td>
+                <td class="s360-num" style="color: #6366f1;">${report.dis_rows.reduce((s, r) => s + (Number(r.dispatch_qty) || 0), 0).toLocaleString()}</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      `}
+    </div>
+  `;
+
+  // Payment Sheet History Section
+  const paySectionHtml = `
+    <div class="s360-section">
+      <div class="s360-section-head">
+        <div class="s360-section-title">💰 Payment Sheet History (By Time Period) <span class="badge-tag inline">${report.pay_rows.length}</span></div>
+        <div class="s360-section-meta">
+          <span style="color: #10b981;">Paid: ${k.total_paid_pcs.toLocaleString()} pcs</span>
+          <span>• Deduction: ${k.total_deduction_pcs.toLocaleString()}</span>
+          <span style="color: ${k.remaining_unpaid_pcs > 0 ? '#f43f5e' : '#10b981'};">Baaki: ${k.remaining_unpaid_pcs.toLocaleString()} pcs</span>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('payment-sheet', '${safeCodeJs}', '${safeCatJs}')">Payment Sheet ↗</button>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('smart-audit', '${safeCodeJs}', '${safeCatJs}')">Smart Audit 🔍</button>
+        </div>
+      </div>
+      ${report.pay_rows.length === 0 ? `<div class="s360-section-empty">Payment Sheet mein abhi tak is style ki koi payment entry nahi hui.</div>` : `
+        <div class="table-responsive">
+          <table class="s360-table">
+            <thead>
+              <tr>
+                <th>Time Period</th>
+                <th>Category</th>
+                <th>Contractor</th>
+                <th class="s360-num">Cut Qty</th>
+                <th class="s360-num">Deduct</th>
+                <th class="s360-num">Prod Pcs</th>
+                <th class="s360-num">Prev Rec</th>
+                <th class="s360-num">Karigar Rate</th>
+                <th class="s360-num">Comm</th>
+                <th class="s360-num">Total Rate</th>
+                <th>Route / Channel</th>
+                <th>Remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${report.pay_rows.map(p => {
+                const ded = parseInt(p.deduction_pcs != null ? p.deduction_pcs : p.deducted_pcs, 10) || 0;
+                const prod = parseInt(p.prod_pcs_qty != null ? p.prod_pcs_qty : p.paid_pcs, 10) || 0;
+                const prev = parseInt(p.previous_paid_pcs, 10) || 0;
+                const ch = p.payment_channel === "dorie"
+                  ? "🧵 DORIE"
+                  : (p.payment_channel === "floor_transfer"
+                    ? `🏢 ${escapeHtml(p.target_floor || "Other Floor")}${p.floor_challan_no ? ` #${escapeHtml(p.floor_challan_no)}` : ""}`
+                    : "📦 Stock");
+                return `
+                  <tr>
+                    <td style="white-space: nowrap; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700;">${escapeHtml(p.period || "-")}</td>
+                    <td><span class="badge-tag inline">${escapeHtml(p.working || p.category || "SHIRT")}</span></td>
+                    <td><strong>${escapeHtml(p.contractor_name || "-")}</strong></td>
+                    <td class="s360-num">${(Number(p.cut_qty || p.total_pcs) || 0).toLocaleString()}</td>
+                    <td class="s360-num" style="color: ${ded > 0 ? '#f43f5e' : 'var(--text-muted)'};">${ded > 0 ? `-${ded.toLocaleString()}` : "0"}</td>
+                    <td class="s360-num" style="color: #10b981; font-weight: 800;">${prod.toLocaleString()}</td>
+                    <td class="s360-num">${prev > 0 ? prev.toLocaleString() : "-"}</td>
+                    <td class="s360-num">${(Number(p.carigar_rate) || 0) > 0 ? Number(p.carigar_rate).toLocaleString() : "-"}</td>
+                    <td class="s360-num">${(Number(p.commission) || 0) > 0 ? Number(p.commission).toLocaleString() : "-"}</td>
+                    <td class="s360-num" style="font-weight: 700;">${(Number(p.rate_total) || 0) > 0 ? Number(p.rate_total).toLocaleString() : "-"}</td>
+                    <td style="white-space: nowrap; font-size: 0.73rem;">${ch}</td>
+                    <td>${escapeHtml(p.remarks_1 || p.remarks || "-")}</td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="4" style="text-align: right;">Total Across All Periods (${report.pay_rows.length} entries):</td>
+                <td class="s360-num" style="color: #f43f5e;">${k.total_deduction_pcs > 0 ? `-${k.total_deduction_pcs.toLocaleString()}` : "0"}</td>
+                <td class="s360-num" style="color: #10b981;">${k.curr_prod_pcs.toLocaleString()}</td>
+                <td class="s360-num">${k.prev_paid_pcs > 0 ? k.prev_paid_pcs.toLocaleString() : "0"}</td>
+                <td colspan="5" style="font-size: 0.74rem;">Total Paid: <strong style="color: #10b981;">${k.total_paid_pcs.toLocaleString()}</strong> pcs &nbsp;|&nbsp; Remaining Unpaid: <strong style="color: ${k.remaining_unpaid_pcs > 0 ? '#f43f5e' : '#10b981'};">${k.remaining_unpaid_pcs.toLocaleString()}</strong> pcs</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      `}
+    </div>
+  `;
+
+  // Wages & Split Section
+  const wagesTotPcs = report.wages_rows.reduce((s, r) => s + (Number(r._m.pcsQty) || 0), 0);
+  const wagesTotKarigar = report.wages_rows.reduce((s, r) => s + (Number(r._m.carigerAmount) || 0), 0);
+  const wagesTotComm = report.wages_rows.reduce((s, r) => s + (Number(r._m.commissionTotalRaw) || 0), 0);
+  const wagesSectionHtml = `
+    <div class="s360-section">
+      <div class="s360-section-head">
+        <div class="s360-section-title">🧮 Wages &amp; Split Breakdown <span class="badge-tag inline">${report.wages_rows.length}</span></div>
+        <div class="s360-section-meta">
+          <span>Pcs: ${wagesTotPcs.toLocaleString()}</span>
+          <span>• Karigar Amt: Rs. ${Math.round(wagesTotKarigar).toLocaleString()}</span>
+          <span>• Comm: Rs. ${Math.round(wagesTotComm).toLocaleString()}</span>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('contractor-wages', '${safeCodeJs}', '${safeCatJs}')">Open Tab ↗</button>
+        </div>
+      </div>
+      ${report.wages_rows.length === 0 ? `<div class="s360-section-empty">Wages &amp; Split mein is style ki koi split/wage entry nahi mili.</div>` : `
+        <div class="table-responsive">
+          <table class="s360-table">
+            <thead>
+              <tr>
+                <th>Period</th>
+                <th>Category</th>
+                <th>Contractor</th>
+                <th class="s360-num">Pcs Qty</th>
+                <th class="s360-num">Cont Rate</th>
+                <th class="s360-num">Karigar Rate</th>
+                <th class="s360-center">Split %</th>
+                <th class="s360-num">Comm Total</th>
+                <th class="s360-num">Karigar Amt</th>
+                <th>Remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${report.wages_rows.map(r => {
+                const m = r._m || {};
+                return `
+                  <tr>
+                    <td style="white-space: nowrap; font-family: var(--font-mono); font-size: 0.72rem;">${escapeHtml(r.period || "-")}</td>
+                    <td><span class="badge-tag inline">${escapeHtml(r.category || "SHIRT")}</span></td>
+                    <td><strong>${escapeHtml(r.contractor_name || "-")}</strong></td>
+                    <td class="s360-num"><strong>${(Number(m.pcsQty) || 0).toLocaleString()}</strong></td>
+                    <td class="s360-num">Rs. ${(Number(m.contractorRate) || 0).toLocaleString()}</td>
+                    <td class="s360-num">Rs. ${(Number(m.karigarRate) || 0).toLocaleString()}</td>
+                    <td class="s360-center">${m.contPct ?? 60}/${m.headPct ?? 40}%</td>
+                    <td class="s360-num">Rs. ${Math.round(Number(m.commissionTotalRaw) || 0).toLocaleString()}</td>
+                    <td class="s360-num" style="color: #10b981; font-weight: 700;">Rs. ${Math.round(Number(m.carigerAmount) || 0).toLocaleString()}</td>
+                    <td>${escapeHtml(r.remarks || "-")}</td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="3" style="text-align: right;">Wages Total:</td>
+                <td class="s360-num">${wagesTotPcs.toLocaleString()}</td>
+                <td colspan="3"></td>
+                <td class="s360-num">Rs. ${Math.round(wagesTotComm).toLocaleString()}</td>
+                <td class="s360-num">Rs. ${Math.round(wagesTotKarigar).toLocaleString()}</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      `}
+    </div>
+  `;
+
+  // Designer Sample Pcs Section
+  const designerSectionHtml = `
+    <div class="s360-section">
+      <div class="s360-section-head">
+        <div class="s360-section-title">🎨 Designer Sample Pcs <span class="badge-tag inline">${report.designer_rows.length}</span></div>
+        <div class="s360-section-meta">
+          <span>Total: ${k.designer_total} pcs</span>
+          <span style="color: #10b981;">• Moved: ${k.designer_moved}</span>
+          <span style="color: #f59e0b;">• Pending: ${k.designer_pending}</span>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('designer-samples', '${safeCodeJs}', '${safeCatJs}')">Open Tab ↗</button>
+        </div>
+      </div>
+      ${report.designer_rows.length === 0 ? `<div class="s360-section-empty">Is style ka koi Designer Sample piece record nahi hai.</div>` : `
+        <div class="table-responsive">
+          <table class="s360-table">
+            <thead>
+              <tr>
+                <th class="s360-center">SR</th>
+                <th>Date</th>
+                <th>Challan / S.N#</th>
+                <th>Item</th>
+                <th class="s360-num">Qty</th>
+                <th class="s360-center">Stock Status</th>
+                <th>Remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${report.designer_rows.map(r => `
+                <tr>
+                  <td class="s360-center" style="font-family: var(--font-mono);">${escapeHtml(r.sr_no || r.id || "-")}</td>
+                  <td style="white-space: nowrap;">${escapeHtml(r.entry_date || "-")}</td>
+                  <td style="font-family: var(--font-mono);">${escapeHtml(r.challan_no || "-")}</td>
+                  <td><span class="badge-tag inline">${escapeHtml(r.item_type || "Shirt")}</span></td>
+                  <td class="s360-num"><strong>${(parseInt(r.qty, 10) || 1).toLocaleString()}</strong></td>
+                  <td class="s360-center">${r.moved_to_stock ? `<span class="badge-tag inline" style="color: #10b981;">✅ Moved${r.moved_date ? ` (${escapeHtml(r.moved_date)})` : ""}</span>` : `<span class="badge-tag amber inline">⏳ Pending</span>`}</td>
+                  <td>${escapeHtml(r.remarks || "Designer Sample")}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `}
+    </div>
+  `;
+
+  // Pending Styles & Daily Sheet Live Status Section
+  const stageLabels = {
+    not_received: "🔴 Not Received Yet",
+    no_challan: "📦 0 Stock Challan",
+    dispatched_ready: "✅ Challan Sent",
+    resolved: "✓ Resolved",
+    manual_hold: "⏳ Manual Pending"
+  };
+  const statusSectionHtml = `
+    <div class="s360-section">
+      <div class="s360-section-head">
+        <div class="s360-section-title">⏳ Pending Styles &amp; Daily Sheet Live Status</div>
+        <div class="s360-section-meta">
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('pending-styles', '${safeCodeJs}', '${safeCatJs}')">Pending Styles ↗</button>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('final-style', '${safeCodeJs}', '${safeCatJs}')">Daily Sheet ↗</button>
+        </div>
+      </div>
+      ${(report.pending_rows.length === 0 && report.daily_rows.length === 0) ? `<div class="s360-section-empty">Ye style is waqt Pending Styles ya Daily Sheet mein active nahi hai.</div>` : `
+        <div class="table-responsive">
+          <table class="s360-table">
+            <thead>
+              <tr>
+                <th>Sheet</th>
+                <th>Category</th>
+                <th>Stage / Contractor</th>
+                <th>Date / Floor</th>
+                <th class="s360-num">Rec / Cut</th>
+                <th class="s360-num">Dispatch</th>
+                <th>Latest Remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${report.pending_rows.map(p => `
+                <tr>
+                  <td><span class="badge-tag inline">Pending Styles${p.is_manual ? " (Manual)" : ""}</span></td>
+                  <td><span class="badge-tag inline">${escapeHtml(p.category || "Shirt")}</span></td>
+                  <td>${escapeHtml(stageLabels[p.stage] || p.stage || "Pending")} • <strong>${escapeHtml(p.contractor_name || "-")}</strong></td>
+                  <td>${escapeHtml(p.ref_date || "-")}${p.floor ? ` (Fl: ${escapeHtml(p.floor)})` : ""}</td>
+                  <td class="s360-num">${(Number(p.received_qty) || 0).toLocaleString()} / ${(Number(p.expected_qty) || 0).toLocaleString()}</td>
+                  <td class="s360-num">${(Number(p.dispatch_qty) || 0).toLocaleString()}</td>
+                  <td>${escapeHtml(p.remarks || "-")}</td>
+                </tr>
+              `).join("")}
+              ${report.daily_rows.map(d => `
+                <tr>
+                  <td><span class="badge-tag inline">Daily Sheet</span></td>
+                  <td><span class="badge-tag inline">${escapeHtml(d.category || "Shirt")}</span></td>
+                  <td>Running Status • <strong>${escapeHtml(d.contractor_name || "-")}</strong></td>
+                  <td>Active Date (${escapeHtml(window.db?.getReportDate?.() || "-")})</td>
+                  <td class="s360-num">${(Number(d.received_qty) || 0).toLocaleString()} / ${(Number(d.cut_qty) || 0).toLocaleString()}</td>
+                  <td class="s360-num">${(Number(d.dispatch_from_hemb) || 0).toLocaleString()}</td>
+                  <td>${escapeHtml(d.time_remarks || "-")}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `}
+    </div>
+  `;
+
+  container.innerHTML = `
+    <div class="s360-hero-header">
+      <div>
+        <div class="s360-hero-badges">
+          <span class="style-code-badge" style="font-size: 1.2rem; padding: 5px 14px;">${escapeHtml(report.style_code)}</span>
+          <span class="badge-tag category" style="font-size: 0.82rem;">${report.selected_category ? escapeHtml(report.selected_category) : `ALL (${report.available_categories.join(" / ")})`}</span>
+          ${report.contractors.length > 0 ? `<span class="badge-tag inline" style="font-size: 0.8rem;">👤 ${escapeHtml(report.contractors.join(", "))}</span>` : ""}
+          ${report.rates.length > 0 ? `<span class="badge-tag inline" style="font-size: 0.8rem; color: #10b981;">💵 Rate: Rs. ${report.rates.map(r => r.toLocaleString()).join(" / ")}</span>` : ""}
+        </div>
+        <div class="s360-jump-row">
+          <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 700;">Quick Jump:</span>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('master-inventory', '${safeCodeJs}', '${safeCatJs}')">📦 Master</button>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('work-distribution', '${safeCodeJs}', '${safeCatJs}')">📑 Distribution</button>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('receiving-log', '${safeCodeJs}', '${safeCatJs}')">📥 Receiving</button>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('dispatch-log', '${safeCodeJs}', '${safeCatJs}')">📤 Dispatch</button>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('payment-sheet', '${safeCodeJs}', '${safeCatJs}')">💰 Payment</button>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('contractor-wages', '${safeCodeJs}', '${safeCatJs}')">🧮 Wages</button>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('designer-samples', '${safeCodeJs}', '${safeCatJs}')">🎨 Designer</button>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('pending-styles', '${safeCodeJs}', '${safeCatJs}')">⏳ Pending</button>
+          <button type="button" class="s360-jump-btn" onclick="jumpFromStyle360('final-style', '${safeCodeJs}', '${safeCatJs}')">📋 Daily</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="s360-kpi-grid">
+      <div class="s360-kpi-card cyan">
+        <span class="s360-kpi-lbl">Cut Qty</span>
+        <div class="s360-kpi-val">${k.cut_qty.toLocaleString()}</div>
+        <span class="s360-kpi-sub">Total master cutting</span>
+      </div>
+      <div class="s360-kpi-card indigo">
+        <span class="s360-kpi-lbl">Distributed</span>
+        <div class="s360-kpi-val">${k.dist_qty.toLocaleString()}</div>
+        <span class="s360-kpi-sub">${report.rates.length > 0 ? `Rs. ${report.rates.join(" / ")} rate` : "No dist rate"}</span>
+      </div>
+      <div class="s360-kpi-card cyan">
+        <span class="s360-kpi-lbl">Received Qty</span>
+        <div class="s360-kpi-val">${k.rec_qty.toLocaleString()}</div>
+        <span class="s360-kpi-sub">Stock Bal: ${k.stock_bal.toLocaleString()} pcs</span>
+      </div>
+      <div class="s360-kpi-card indigo">
+        <span class="s360-kpi-lbl">Dispatched Qty</span>
+        <div class="s360-kpi-val">${k.dis_qty.toLocaleString()}</div>
+        <span class="s360-kpi-sub">H-Emb Bal: ${k.hemb_bal.toLocaleString()} pcs</span>
+      </div>
+      <div class="s360-kpi-card emerald">
+        <span class="s360-kpi-lbl">Total Paid Pcs</span>
+        <div class="s360-kpi-val" style="color: #10b981;">${k.total_paid_pcs.toLocaleString()}</div>
+        <span class="s360-kpi-sub">${k.prev_paid_pcs.toLocaleString()} prev + ${k.curr_prod_pcs.toLocaleString()} sheet</span>
+      </div>
+      <div class="s360-kpi-card rose">
+        <span class="s360-kpi-lbl">Payment Baaki</span>
+        <div class="s360-kpi-val" style="color: ${k.remaining_unpaid_pcs > 0 ? '#f43f5e' : '#10b981'};">${k.remaining_unpaid_pcs.toLocaleString()}</div>
+        <span class="s360-kpi-sub">Ded: ${k.total_deduction_pcs.toLocaleString()} | vs Dis: ${k.unpaid_vs_dispatched.toLocaleString()}</span>
+      </div>
+      <div class="s360-kpi-card purple">
+        <span class="s360-kpi-lbl">Designer Pcs</span>
+        <div class="s360-kpi-val">${k.designer_total.toLocaleString()}</div>
+        <span class="s360-kpi-sub">Moved: ${k.designer_moved} | Pend: ${k.designer_pending}</span>
+      </div>
+    </div>
+
+    <div class="s360-progress-card">
+      <div class="s360-progress-head">
+        <span>Payment Completion Progress (vs Cut Qty)</span>
+        <span style="font-family: var(--font-mono); color: ${k.is_overpaid ? '#f43f5e' : '#10b981'};">${k.total_paid_pcs.toLocaleString()} / ${k.cut_qty.toLocaleString()} pcs (${k.paid_pct}%)</span>
+      </div>
+      <div class="s360-progress-track">
+        <div class="s360-progress-fill ${k.is_overpaid ? 'is-warn' : ''}" style="width: ${k.paid_pct}%;"></div>
+      </div>
+    </div>
+
+    <div class="s360-alerts-grid">${alertCards.join("")}</div>
+
+    ${catBreakdownHtml}
+    ${distSectionHtml}
+    ${recSectionHtml}
+    ${disSectionHtml}
+    ${paySectionHtml}
+    ${wagesSectionHtml}
+    ${designerSectionHtml}
+    ${statusSectionHtml}
+  `;
+}
+
+function buildStyle360PrintHtml(report) {
+  const k = report.kpis;
+  const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const dateStr = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  const catText = report.selected_category || `ALL (${report.available_categories.join(", ")})`;
+
+  const alertsList = [];
+  if (k.is_overpaid) alertsList.push(`OVERPAYMENT: Paid ${k.total_paid_pcs.toLocaleString()} > Cut ${k.cut_qty.toLocaleString()} pcs`);
+  if (report.alerts.dorie.length > 0) alertsList.push(`DORIE CLAIM: ${report.alerts.dorie.map(f => `${f.category} ${f.pcs} pcs (${f.period})`).join(" | ")}`);
+  if (report.alerts.floor.length > 0) alertsList.push(`OTHER FLOOR: ${report.alerts.floor.map(f => `${f.floor_name} ${f.pcs} pcs${f.challan ? ` #${f.challan}` : ""}`).join(" | ")}`);
+  const actOv = report.alerts.overdue.filter(a => a.status === "overdue" || a.status === "due_soon" || a.status === "due_today");
+  if (actOv.length > 0) alertsList.push(`DEADLINE: ${actOv.map(a => `${a.category} ${a.badgeText} (${a.target_date})`).join(" | ")}`);
+
+  const tbl = (title, headers, bodyRows, footHtml = "") => {
+    if (!bodyRows.length) return "";
+    return `
+      <div class="s360-print-sec-title">${escapeHtml(title)}</div>
+      <table class="s360-print-table">
+        <thead><tr>${headers.map(h => `<th style="${h.s || ''}">${escapeHtml(h.t)}</th>`).join("")}</tr></thead>
+        <tbody>${bodyRows.join("")}</tbody>
+        ${footHtml ? `<tfoot>${footHtml}</tfoot>` : ""}
+      </table>
+    `;
+  };
+
+  return `
+    <div class="s360-print-doc">
+      <div class="s360-print-header">
+        <div>
+          <div style="font-size: 7pt; font-weight: 700;">Time: ${escapeHtml(nowStr)} • Date: ${escapeHtml(dateStr)}</div>
+          <div style="font-size: 11.5pt; font-weight: 900; text-transform: uppercase;">HAND EMBROIDERY — STYLE 360° COMPLETE HISTORY</div>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 11pt; font-weight: 900; font-family: monospace;">${escapeHtml(report.style_code)}</div>
+          <div style="font-size: 7.5pt; font-weight: 700;">Category: ${escapeHtml(catText)} • Cont: ${escapeHtml(report.contractors.join(", ") || "-")}</div>
+        </div>
+      </div>
+
+      <div class="s360-print-kpis">
+        <div class="s360-print-kpi"><div class="lbl">Cut Qty</div><div class="val">${k.cut_qty.toLocaleString()}</div></div>
+        <div class="s360-print-kpi"><div class="lbl">Distributed</div><div class="val">${k.dist_qty.toLocaleString()}</div></div>
+        <div class="s360-print-kpi"><div class="lbl">Received</div><div class="val">${k.rec_qty.toLocaleString()}</div></div>
+        <div class="s360-print-kpi"><div class="lbl">Stock Bal</div><div class="val">${k.stock_bal.toLocaleString()}</div></div>
+        <div class="s360-print-kpi"><div class="lbl">Dispatched</div><div class="val">${k.dis_qty.toLocaleString()}</div></div>
+        <div class="s360-print-kpi"><div class="lbl">H-Emb Bal</div><div class="val">${k.hemb_bal.toLocaleString()}</div></div>
+        <div class="s360-print-kpi"><div class="lbl">Paid Pcs</div><div class="val">${k.total_paid_pcs.toLocaleString()}</div></div>
+        <div class="s360-print-kpi"><div class="lbl">Unpaid Bal</div><div class="val">${k.remaining_unpaid_pcs.toLocaleString()}</div></div>
+      </div>
+
+      ${alertsList.map(a => `<div class="s360-print-alert">⚠ ${escapeHtml(a)}</div>`).join("")}
+
+      ${tbl("Work Distribution & Rates",
+        [{ t: "Date / Period" }, { t: "Cat" }, { t: "Contractor" }, { t: "Fl", s: "text-align:center;" }, { t: "Qty", s: "text-align:right;" }, { t: "Rate", s: "text-align:right;" }, { t: "Total", s: "text-align:right;" }, { t: "Remarks" }],
+        report.dist_rows.map(r => {
+          const qty = Number(r.pcs_qty) || 0, rate = Number(r.rate) || 0;
+          const tot = (r.total_amount != null && !isNaN(Number(r.total_amount))) ? Number(r.total_amount) : qty * rate;
+          return `<tr><td>${escapeHtml(r.dist_date || r.period || "-")}</td><td>${escapeHtml(r.item || r.category || "")}</td><td>${escapeHtml(r.contractor_name || "-")}</td><td style="text-align:center;">${escapeHtml(r.floor || "-")}</td><td style="text-align:right;font-family:monospace;">${qty.toLocaleString()}</td><td style="text-align:right;font-family:monospace;">Rs. ${rate.toLocaleString()}</td><td style="text-align:right;font-family:monospace;">Rs. ${Math.round(tot).toLocaleString()}</td><td>${escapeHtml(r.remarks || "-")}</td></tr>`;
+        }),
+        `<tr><td colspan="4" style="text-align:right;">Total:</td><td style="text-align:right;font-family:monospace;">${k.dist_qty.toLocaleString()}</td><td></td><td style="text-align:right;font-family:monospace;">Rs. ${Math.round(k.dist_amount).toLocaleString()}</td><td></td></tr>`
+      )}
+
+      ${tbl("Inward Receiving Challans",
+        [{ t: "SR", s: "text-align:center;" }, { t: "Date" }, { t: "Challan #" }, { t: "Cat" }, { t: "Contractor" }, { t: "Cut Qty", s: "text-align:right;" }, { t: "Rec Qty", s: "text-align:right;" }, { t: "Remarks" }],
+        report.rec_rows.map(r => `<tr><td style="text-align:center;">${escapeHtml(r.sr_no || r.id || "-")}</td><td>${escapeHtml(r.date_receive || "-")}</td><td style="font-family:monospace;">${escapeHtml(r.challan_rec || "-")}</td><td>${escapeHtml(r.category || "")}</td><td>${escapeHtml(resolveLogContractor(r) || "-")}</td><td style="text-align:right;font-family:monospace;">${(Number(r.cut_qty) || 0).toLocaleString()}</td><td style="text-align:right;font-family:monospace;font-weight:700;">${(Number(r.received_qty) || 0).toLocaleString()}</td><td>${escapeHtml(r.remarks || "-")}</td></tr>`),
+        `<tr><td colspan="6" style="text-align:right;">Total Received:</td><td style="text-align:right;font-family:monospace;">${report.rec_rows.reduce((s, r) => s + (Number(r.received_qty) || 0), 0).toLocaleString()}</td><td></td></tr>`
+      )}
+
+      ${tbl("Outward Dispatch Challans",
+        [{ t: "SR", s: "text-align:center;" }, { t: "Date" }, { t: "Challan #" }, { t: "Cat" }, { t: "Contractor" }, { t: "Cut Qty", s: "text-align:right;" }, { t: "Dis Qty", s: "text-align:right;" }, { t: "Status / Remarks" }],
+        report.dis_rows.map(r => `<tr><td style="text-align:center;">${escapeHtml(r.sr_no || r.id || "-")}</td><td>${escapeHtml(r.date_dispatch || "-")}</td><td style="font-family:monospace;">${escapeHtml(r.challan_dis || "-")}</td><td>${escapeHtml(r.category || "")}</td><td>${escapeHtml(resolveLogContractor(r) || "-")}</td><td style="text-align:right;font-family:monospace;">${(Number(r.cut_qty) || 0).toLocaleString()}</td><td style="text-align:right;font-family:monospace;font-weight:700;">${(Number(r.dispatch_qty) || 0).toLocaleString()}</td><td>${escapeHtml(r.remarks || "-")}</td></tr>`),
+        `<tr><td colspan="6" style="text-align:right;">Total Dispatched:</td><td style="text-align:right;font-family:monospace;">${report.dis_rows.reduce((s, r) => s + (Number(r.dispatch_qty) || 0), 0).toLocaleString()}</td><td></td></tr>`
+      )}
+
+      ${tbl("Payment Sheet History (By Time Period)",
+        [{ t: "Period" }, { t: "Cat" }, { t: "Contractor" }, { t: "Deduct", s: "text-align:right;" }, { t: "Prod Pcs", s: "text-align:right;" }, { t: "Prev Rec", s: "text-align:right;" }, { t: "K-Rate", s: "text-align:right;" }, { t: "Comm", s: "text-align:right;" }, { t: "Route" }, { t: "Remarks" }],
+        report.pay_rows.map(p => {
+          const ded = parseInt(p.deduction_pcs != null ? p.deduction_pcs : p.deducted_pcs, 10) || 0;
+          const prod = parseInt(p.prod_pcs_qty != null ? p.prod_pcs_qty : p.paid_pcs, 10) || 0;
+          const prev = parseInt(p.previous_paid_pcs, 10) || 0;
+          const ch = p.payment_channel === "dorie" ? "DORIE" : (p.payment_channel === "floor_transfer" ? (p.target_floor || "Floor") : "Stock");
+          return `<tr><td style="font-family:monospace;">${escapeHtml(p.period || "-")}</td><td>${escapeHtml(p.working || p.category || "")}</td><td>${escapeHtml(p.contractor_name || "-")}</td><td style="text-align:right;font-family:monospace;">${ded}</td><td style="text-align:right;font-family:monospace;font-weight:700;">${prod.toLocaleString()}</td><td style="text-align:right;font-family:monospace;">${prev}</td><td style="text-align:right;font-family:monospace;">${Number(p.carigar_rate) || 0}</td><td style="text-align:right;font-family:monospace;">${Number(p.commission) || 0}</td><td>${escapeHtml(ch)}</td><td>${escapeHtml(p.remarks_1 || p.remarks || "-")}</td></tr>`;
+        }),
+        `<tr><td colspan="3" style="text-align:right;">Total Paid:</td><td style="text-align:right;font-family:monospace;">${k.total_deduction_pcs}</td><td style="text-align:right;font-family:monospace;">${k.curr_prod_pcs.toLocaleString()}</td><td style="text-align:right;font-family:monospace;">${k.prev_paid_pcs.toLocaleString()}</td><td colspan="4">Cumulative Paid: ${k.total_paid_pcs.toLocaleString()} | Remaining Unpaid: ${k.remaining_unpaid_pcs.toLocaleString()} pcs</td></tr>`
+      )}
+
+      ${tbl("Wages & Split Breakdown",
+        [{ t: "Period" }, { t: "Cat" }, { t: "Contractor" }, { t: "Qty", s: "text-align:right;" }, { t: "Cont Rate", s: "text-align:right;" }, { t: "Kar Rate", s: "text-align:right;" }, { t: "Split %" }, { t: "Comm Amt", s: "text-align:right;" }, { t: "Kar Amt", s: "text-align:right;" }, { t: "Remarks" }],
+        report.wages_rows.map(r => {
+          const m = r._m || {};
+          return `<tr><td>${escapeHtml(r.period || "-")}</td><td>${escapeHtml(r.category || "")}</td><td>${escapeHtml(r.contractor_name || "-")}</td><td style="text-align:right;font-family:monospace;">${(Number(m.pcsQty) || 0).toLocaleString()}</td><td style="text-align:right;font-family:monospace;">${Number(m.contractorRate) || 0}</td><td style="text-align:right;font-family:monospace;">${Number(m.karigarRate) || 0}</td><td>${m.contPct ?? 60}/${m.headPct ?? 40}%</td><td style="text-align:right;font-family:monospace;">${Math.round(Number(m.commissionTotalRaw) || 0).toLocaleString()}</td><td style="text-align:right;font-family:monospace;">${Math.round(Number(m.carigerAmount) || 0).toLocaleString()}</td><td>${escapeHtml(r.remarks || "-")}</td></tr>`;
+        })
+      )}
+
+      ${tbl("Designer Sample Pcs",
+        [{ t: "Date" }, { t: "Challan #" }, { t: "Item" }, { t: "Qty", s: "text-align:right;" }, { t: "Status" }, { t: "Remarks" }],
+        report.designer_rows.map(r => `<tr><td>${escapeHtml(r.entry_date || "-")}</td><td>${escapeHtml(r.challan_no || "-")}</td><td>${escapeHtml(r.item_type || "")}</td><td style="text-align:right;font-family:monospace;">${parseInt(r.qty, 10) || 1}</td><td>${r.moved_to_stock ? `Moved (${escapeHtml(r.moved_date || "")})` : "Pending"}</td><td>${escapeHtml(r.remarks || "-")}</td></tr>`)
+      )}
+    </div>
+  `;
+}
+
+function printStyle360Report() {
+  if (!_s360LastReport) {
+    showToast("Pehle koi Style Code search karein.", "info");
+    return;
+  }
+  const printRoot = document.getElementById("print-studio-paper-root");
+  if (!printRoot) {
+    showToast("Print container not available.", "error");
+    return;
+  }
+
+  let dynStyle = document.getElementById("print-studio-dynamic-page-style");
+  if (!dynStyle) {
+    dynStyle = document.createElement("style");
+    dynStyle.id = "print-studio-dynamic-page-style";
+    document.head?.appendChild(dynStyle);
+  }
+  dynStyle.textContent = `@media print { @page { size: A4 landscape; margin: 7mm 8mm; } }`;
+  printRoot.innerHTML = buildStyle360PrintHtml(_s360LastReport);
+  document.body.classList.add("is-printing-from-studio");
+  window.print();
+}
+
+function drawStyle360Canvas(report) {
+  const canvas = document.getElementById("s360-whatsapp-canvas");
+  if (!canvas || !report) return;
+
+  const scale = 2;
+  const W = 980;
+  const pad = 28;
+  const innerW = W - pad * 2;
+  const k = report.kpis;
+
+  // Build compact section blocks for exact dynamic height calculation
+  const sections = [];
+  if (report.dist_rows.length > 0) {
+    sections.push({
+      title: `Work Distribution & Rates (${report.dist_rows.length})`,
+      cols: [0.18, 0.12, 0.22, 0.10, 0.11, 0.12, 0.15],
+      headers: ["Date/Period", "Cat", "Contractor", "Floor", "Qty", "Rate", "Total"],
+      rows: report.dist_rows.slice(0, 12).map(r => [
+        String(r.dist_date || r.period || "-").slice(0, 14),
+        String(r.item || r.category || "-"),
+        String(r.contractor_name || "-"),
+        String(r.floor || "-"),
+        (Number(r.pcs_qty) || 0).toLocaleString(),
+        `Rs.${Number(r.rate) || 0}`,
+        `Rs.${Math.round(Number(r.total_amount != null ? r.total_amount : (Number(r.pcs_qty) || 0) * (Number(r.rate) || 0))).toLocaleString()}`
+      ])
+    });
+  }
+  if (report.rec_rows.length > 0) {
+    sections.push({
+      title: `Inward Receiving Challans (${report.rec_rows.length}) — Total: ${k.rec_qty.toLocaleString()} pcs`,
+      cols: [0.16, 0.15, 0.12, 0.20, 0.12, 0.25],
+      headers: ["Date", "Challan #", "Cat", "Contractor", "Rec Qty", "Remarks"],
+      rows: report.rec_rows.slice(0, 14).map(r => [
+        String(r.date_receive || "-"),
+        String(r.challan_rec || "-"),
+        String(r.category || "-"),
+        String(resolveLogContractor(r) || "-"),
+        (Number(r.received_qty) || 0).toLocaleString(),
+        String(r.remarks || "-").slice(0, 28)
+      ])
+    });
+  }
+  if (report.dis_rows.length > 0) {
+    sections.push({
+      title: `Outward Dispatch Challans (${report.dis_rows.length}) — Total: ${k.dis_qty.toLocaleString()} pcs`,
+      cols: [0.16, 0.15, 0.12, 0.20, 0.12, 0.25],
+      headers: ["Date", "Challan #", "Cat", "Contractor", "Dis Qty", "Status/Remarks"],
+      rows: report.dis_rows.slice(0, 14).map(r => [
+        String(r.date_dispatch || "-"),
+        String(r.challan_dis || "-"),
+        String(r.category || "-"),
+        String(resolveLogContractor(r) || "-"),
+        (Number(r.dispatch_qty) || 0).toLocaleString(),
+        String(r.remarks || "-").slice(0, 28)
+      ])
+    });
+  }
+  if (report.pay_rows.length > 0) {
+    sections.push({
+      title: `Payment History (${report.pay_rows.length}) — Paid: ${k.total_paid_pcs.toLocaleString()} | Baaki: ${k.remaining_unpaid_pcs.toLocaleString()}`,
+      cols: [0.27, 0.11, 0.17, 0.10, 0.10, 0.10, 0.15],
+      headers: ["Period", "Cat", "Contractor", "Prod", "Prev", "Ded", "Channel"],
+      rows: report.pay_rows.slice(0, 14).map(p => [
+        String(p.period || "-").slice(0, 26),
+        String(p.working || p.category || "-"),
+        String(p.contractor_name || "-"),
+        (parseInt(p.prod_pcs_qty != null ? p.prod_pcs_qty : p.paid_pcs, 10) || 0).toLocaleString(),
+        (parseInt(p.previous_paid_pcs, 10) || 0).toLocaleString(),
+        (parseInt(p.deduction_pcs != null ? p.deduction_pcs : p.deducted_pcs, 10) || 0).toLocaleString(),
+        p.payment_channel === "dorie" ? "DORIE" : (p.payment_channel === "floor_transfer" ? String(p.target_floor || "Floor") : "Stock")
+      ])
+    });
+  }
+
+  const alertLines = [];
+  if (report.alerts.dorie.length > 0) alertLines.push(`⚠ DORIE CLAIM: ${report.alerts.dorie.map(f => `${f.category} ${f.pcs} pcs (${f.period})`).join(" | ")}`);
+  if (report.alerts.floor.length > 0) alertLines.push(`⚠ FLOOR TRANSFER: ${report.alerts.floor.map(f => `${f.floor_name} ${f.pcs} pcs`).join(" | ")}`);
+  const actOv = report.alerts.overdue.filter(a => a.status === "overdue" || a.status === "due_soon" || a.status === "due_today");
+  if (actOv.length > 0) alertLines.push(`⏰ DEADLINE: ${actOv.map(a => `${a.category} ${a.badgeText}`).join(" | ")}`);
+
+  // Calculate total canvas height
+  let H = 104 + 92 + 44 + (alertLines.length * 30) + 18;
+  sections.forEach(s => { H += 32 + 28 + (s.rows.length * 26) + 18; });
+  H += 46;
+
+  canvas.width = W * scale;
+  canvas.height = H * scale;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+
+  // Background
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(0, 0, W, H);
+
+  // Header Banner
+  const grad = ctx.createLinearGradient(0, 0, W, 94);
+  grad.addColorStop(0, "#0f172a");
+  grad.addColorStop(1, "#0284c7");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, 94);
+
+  ctx.fillStyle = "#38bdf8";
+  ctx.font = "bold 12px Arial, sans-serif";
+  ctx.fillText("HAMZA FLOW • HAND EMBROIDERY • STYLE 360° REPORT", pad, 28);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 28px monospace";
+  ctx.fillText(report.style_code, pad, 62);
+
+  ctx.fillStyle = "#e2e8f0";
+  ctx.font = "bold 13px Arial, sans-serif";
+  const catLabel = report.selected_category || `ALL (${report.available_categories.join(" / ")})`;
+  ctx.fillText(`Category: ${catLabel}  •  Contractor: ${report.contractors.join(", ") || "-"}`, pad, 82);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "12px Arial, sans-serif";
+  ctx.fillText(new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }), W - pad, 30);
+  ctx.fillStyle = k.is_fully_paid ? "#34d399" : "#fbbf24";
+  ctx.font = "bold 15px Arial, sans-serif";
+  ctx.fillText(k.is_fully_paid ? "✓ FULLY PAID" : (k.total_paid_pcs > 0 ? `PARTIAL (${k.paid_pct}%)` : "UNPAID"), W - pad, 60);
+  ctx.textAlign = "left";
+
+  // KPI Grid
+  let y = 108;
+  const kpiCards = [
+    { lbl: "CUT QTY", val: k.cut_qty.toLocaleString(), col: "#0284c7" },
+    { lbl: "DISTRIBUTED", val: k.dist_qty.toLocaleString(), col: "#6366f1" },
+    { lbl: "RECEIVED", val: k.rec_qty.toLocaleString(), col: "#0ea5e9" },
+    { lbl: "DISPATCHED", val: k.dis_qty.toLocaleString(), col: "#4f46e5" },
+    { lbl: "PAID PCS", val: k.total_paid_pcs.toLocaleString(), col: "#059669" },
+    { lbl: "BAAKI PCS", val: k.remaining_unpaid_pcs.toLocaleString(), col: k.remaining_unpaid_pcs > 0 ? "#e11d48" : "#059669" }
+  ];
+  const gap = 10;
+  const cardW = (innerW - gap * (kpiCards.length - 1)) / kpiCards.length;
+  kpiCards.forEach((c, idx) => {
+    const x = pad + idx * (cardW + gap);
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1;
+    ctx.fillRect(x, y, cardW, 74);
+    ctx.strokeRect(x, y, cardW, 74);
+    ctx.fillStyle = c.col;
+    ctx.fillRect(x, y, cardW, 4);
+    ctx.fillStyle = "#475569";
+    ctx.font = "bold 10px Arial, sans-serif";
+    ctx.fillText(c.lbl, x + 10, y + 24);
+    ctx.fillStyle = c.col;
+    ctx.font = "bold 22px monospace";
+    ctx.fillText(c.val, x + 10, y + 54);
+  });
+  y += 88;
+
+  // Progress bar
+  ctx.fillStyle = "#e2e8f0";
+  ctx.fillRect(pad, y, innerW, 14);
+  ctx.fillStyle = k.is_overpaid ? "#ef4444" : "#10b981";
+  ctx.fillRect(pad, y, Math.max(0, innerW * (k.paid_pct / 100)), 14);
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 10px Arial, sans-serif";
+  ctx.fillText(`Payment Progress: ${k.total_paid_pcs.toLocaleString()} / ${k.cut_qty.toLocaleString()} pcs (${k.paid_pct}%)  •  Stock Bal: ${k.stock_bal}  •  H-Emb Bal: ${k.hemb_bal}  •  Designer: ${k.designer_total}`, pad, y + 29);
+  y += 42;
+
+  // Alerts
+  alertLines.forEach(line => {
+    ctx.fillStyle = "#fef3c7";
+    ctx.strokeStyle = "#f59e0b";
+    ctx.fillRect(pad, y, innerW, 24);
+    ctx.strokeRect(pad, y, innerW, 24);
+    ctx.fillStyle = "#92400e";
+    ctx.font = "bold 11px Arial, sans-serif";
+    ctx.fillText(line.slice(0, 110), pad + 10, y + 16);
+    y += 30;
+  });
+
+  // Table sections
+  sections.forEach(sec => {
+    y += 6;
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(pad, y, innerW, 26);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 12px Arial, sans-serif";
+    ctx.fillText(sec.title, pad + 10, y + 17);
+    y += 26;
+
+    // Header row
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(pad, y, innerW, 24);
+    ctx.fillStyle = "#1e293b";
+    ctx.font = "bold 10px Arial, sans-serif";
+    let cx = pad;
+    sec.headers.forEach((h, i) => {
+      const cw = innerW * sec.cols[i];
+      ctx.fillText(h, cx + 6, y + 15);
+      cx += cw;
+    });
+    y += 24;
+
+    sec.rows.forEach((row, rIdx) => {
+      ctx.fillStyle = rIdx % 2 === 0 ? "#ffffff" : "#f1f5f9";
+      ctx.fillRect(pad, y, innerW, 26);
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.moveTo(pad, y + 26);
+      ctx.lineTo(W - pad, y + 26);
+      ctx.stroke();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "11px Arial, sans-serif";
+      let rx = pad;
+      row.forEach((cell, i) => {
+        const cw = innerW * sec.cols[i];
+        ctx.fillText(String(cell), rx + 6, y + 17, cw - 10);
+        rx += cw;
+      });
+      y += 26;
+    });
+    y += 12;
+  });
+
+  // Footer
+  ctx.fillStyle = "#64748b";
+  ctx.font = "11px Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("Generated by Hamza Flow • Style 360° Complete History", W / 2, H - 16);
+  ctx.textAlign = "left";
+}
+
+function openStyle360WhatsAppModal() {
+  if (!_s360LastReport) {
+    showToast("Pehle koi Style Code search karein.", "info");
+    return;
+  }
+  const sub = document.getElementById("s360-wa-subtitle");
+  if (sub) sub.textContent = `${_s360LastReport.style_code} (${_s360LastReport.selected_category || "All Categories"}) — Ready to copy or download`;
+  drawStyle360Canvas(_s360LastReport);
+  openModal("modal-style360-whatsapp");
+}
+
+function downloadStyle360WhatsAppPng() {
+  const canvas = document.getElementById("s360-whatsapp-canvas");
+  if (!canvas || !_s360LastReport) return;
+  const safeName = _s360LastReport.style_code.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const cat = (_s360LastReport.selected_category || "ALL").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const link = document.createElement("a");
+  link.download = `Style360_${safeName}_${cat}.png`;
+  link.href = canvas.toDataURL("image/png");
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  showToast(`Downloaded Style360_${safeName}_${cat}.png`, "success");
+}
+
+async function copyStyle360WhatsAppPng() {
+  const canvas = document.getElementById("s360-whatsapp-canvas");
+  if (!canvas) return;
+  try {
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    if (blob && navigator.clipboard && window.ClipboardItem) {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      showToast("Image copied! Direct WhatsApp mein paste (Ctrl+V) karein.", "success");
+      return;
+    }
+  } catch (err) {
+    console.warn("Clipboard copy fallback:", err);
+  }
+  downloadStyle360WhatsAppPng();
+}
 
 async function updateContractorInlineAdvance(period, contractorName, val) {
   if (!window.db.canUserPerformAction("can_edit")) {

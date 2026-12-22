@@ -33,7 +33,7 @@
   <title>Hamza Flow - Hand Embroidery Production & Inventory SaaS</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=101">
+  <link rel="stylesheet" href="style.css?v=105">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="shortcut icon" href="icon-192.png">
 </head>
@@ -375,6 +375,14 @@
             <span class="tab-label">Dashboard</span>
           </button>
 
+          <button class="nav-tab-btn" data-tab="style-lookup" id="nav-btn-style-lookup" title="Style 360° — Complete Style History & Audit">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <span class="tab-label">Style 360°</span>
+          </button>
+
           <button class="nav-tab-btn" data-tab="master-inventory">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
@@ -553,6 +561,11 @@
       <button type="button" class="mobile-nav-item active" data-tab="dashboard">
         <span class="nav-item-icon">📊</span>
         <span class="nav-item-text">Dashboard</span>
+      </button>
+
+      <button type="button" class="mobile-nav-item" data-tab="style-lookup" id="mobile-nav-btn-style-lookup">
+        <span class="nav-item-icon">🔎</span>
+        <span class="nav-item-text">Style 360°</span>
       </button>
 
       <button type="button" class="mobile-nav-item" data-tab="master-inventory">
@@ -1212,6 +1225,13 @@
             <option value="">All Contractors</option>
           </select>
 
+          <button type="button" class="btn-remarks-filter-trigger" id="btn-rec-remarks-filter"
+            data-remarks-filter-table="receiving"
+            title="Remarks filter (Excel style) — wahi values show hongi jo Remarks me type ki gayi hain">
+            <span class="rf-label" id="lbl-rec-remarks-filter">All Remarks</span>
+            <span class="rf-caret" aria-hidden="true">▾</span>
+          </button>
+
           <!-- Date Filter Controls -->
           <div class="log-date-filter-group" id="rec-date-filter-wrap">
             <span
@@ -1325,7 +1345,7 @@
                 <th>
                   <span class="th-filter-wrap">
                     <span>REMARKS</span>
-                    <button type="button" class="th-excel-filter-btn" data-remarks-filter-table="pending"
+                    <button type="button" class="th-excel-filter-btn" data-remarks-filter-table="receiving"
                       title="Filter Remarks (Excel-style)" aria-label="Filter Remarks">▾</button>
                   </span>
                 </th>
@@ -1383,6 +1403,13 @@
           <select class="app-select" id="filter-dis-contractor">
             <option value="">All Contractors</option>
           </select>
+
+          <button type="button" class="btn-remarks-filter-trigger" id="btn-dis-remarks-filter"
+            data-remarks-filter-table="dispatch"
+            title="Remarks filter (Excel style) — wahi values show hongi jo Remarks me type ki gayi hain">
+            <span class="rf-label" id="lbl-dis-remarks-filter">All Remarks</span>
+            <span class="rf-caret" aria-hidden="true">▾</span>
+          </button>
 
           <!-- Date Filter Controls -->
           <div class="log-date-filter-group" id="dis-date-filter-wrap">
@@ -1489,7 +1516,13 @@
                 <th>CONTRACTOR</th>
                 <th style="text-align: right; background: rgba(16, 185, 129, 0.08);">CUT QTY</th>
                 <th style="text-align: right; background: rgba(99, 102, 241, 0.1);">DISPATCH QTY</th>
-                <th>STATUS / REMARKS</th>
+                <th>
+                  <span class="th-filter-wrap">
+                    <span>STATUS / REMARKS</span>
+                    <button type="button" class="th-excel-filter-btn" data-remarks-filter-table="dispatch"
+                      title="Filter Remarks (Excel-style)" aria-label="Filter Remarks">▾</button>
+                  </span>
+                </th>
                 <th style="width: 70px; text-align: center;">ACTION</th>
               </tr>
             </thead>
@@ -1543,6 +1576,13 @@
             <option value="pending">⏳ Pending (Not Moved)</option>
             <option value="moved">✅ Moved to Stock</option>
           </select>
+
+          <button type="button" class="btn-remarks-filter-trigger" id="btn-ds-remarks-filter"
+            data-remarks-filter-table="designer"
+            title="Remarks filter (Excel style) — wahi values show hongi jo Remarks me type ki gayi hain">
+            <span class="rf-label" id="lbl-ds-remarks-filter">All Remarks</span>
+            <span class="rf-caret" aria-hidden="true">▾</span>
+          </button>
 
           <!-- Date Filter Controls -->
           <div class="log-date-filter-group" id="ds-date-filter-wrap">
@@ -1651,7 +1691,7 @@
                 <th>
                   <span class="th-filter-wrap">
                     <span>REMARKS</span>
-                    <button type="button" class="th-excel-filter-btn" data-remarks-filter-table="pending"
+                    <button type="button" class="th-excel-filter-btn" data-remarks-filter-table="designer"
                       title="Filter Remarks (Excel-style)" aria-label="Filter Remarks">▾</button>
                   </span>
                 </th>
@@ -1839,6 +1879,12 @@
                 title="Ek saath multiple styles filter karein (Checklist ya Paste)">
                 <span>🎯</span> <span>Multi-Style</span>
               </button>
+              <button type="button" class="btn-remarks-filter-trigger" id="btn-daily-remarks-filter"
+                data-remarks-filter-table="daily"
+                title="Remarks filter (Excel style) — wahi values show hongi jo Remarks me type ki gayi hain">
+                <span class="rf-label" id="lbl-daily-remarks-filter">All Remarks</span>
+                <span class="rf-caret" aria-hidden="true">▾</span>
+              </button>
               <button type="button" class="btn btn-secondary btn-xs" id="btn-clear-daily-filter"
                 title="Clear Daily Sheet style filter" style="height: 36px; display: none;">
                 ✕ Clear
@@ -1877,7 +1923,13 @@
                     <th style="background: rgba(244, 63, 94, 0.1);">BALANCE FROM STOCK</th>
                     <th style="background: rgba(99, 102, 241, 0.12); color: #818cf8;">DISPATCH HAND EMB</th>
                     <th style="background: rgba(244, 63, 94, 0.15);">BALNCE FROM H-EMB</th>
-                    <th style="min-width: 200px;">TIME / REMARKS / STATUS</th>
+                    <th style="min-width: 200px;">
+                      <span class="th-filter-wrap">
+                        <span>TIME / REMARKS / STATUS</span>
+                        <button type="button" class="th-excel-filter-btn" data-remarks-filter-table="daily"
+                          title="Filter Remarks (Excel-style)" aria-label="Filter Remarks">▾</button>
+                      </span>
+                    </th>
                     <th style="min-width: 175px; text-align: center;">ACTION</th>
                   </tr>
                 </thead>
@@ -2735,34 +2787,39 @@
 
       <!-- Controls + Excel Top-Right Summary KPI Box -->
       <div class="wages-controls-and-kpi-grid">
-        <!-- Left Controls Card -->
+        <!-- Controls Card (Clean Full-Width Responsive Row) -->
         <div class="wages-controls-card">
-          <div
-            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.75rem; align-items: end;">
-            <div class="form-group" style="margin-bottom: 0;">
-              <label for="wages-period-select" style="font-size: 0.75rem; font-weight: 700; color: var(--primary);">
+          <div class="wages-controls-top-row">
+            <div class="form-group wages-period-field" style="margin-bottom: 0;">
+              <label for="wages-period-select" class="wages-ctrl-label" style="color: var(--primary);">
                 📅 PAYMENT PERIOD
               </label>
-              <select class="app-select" id="wages-period-select" style="font-weight: 700;"></select>
+              <select class="app-select" id="wages-period-select" style="font-weight: 700; width: 100%;"></select>
             </div>
 
-            <div class="form-group" style="margin-bottom: 0;">
-              <label for="wages-search-input" style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted);">
+            <div class="form-group wages-search-field" style="margin-bottom: 0;">
+              <label for="wages-search-input" class="wages-ctrl-label" style="color: var(--text-muted);">
                 🔍 SEARCH STYLE(S) / REMARKS
               </label>
-              <div style="display: flex; gap: 0.4rem; align-items: center;">
-                <input type="text" class="app-input" id="wages-search-input"
-                  placeholder="Style(s), category, remarks (comma for multi)..." style="flex: 1;">
+              <div class="wages-search-controls">
+                <input type="text" class="app-input wages-search-input" id="wages-search-input"
+                  placeholder="Style(s), category, remarks (comma for multi)...">
                 <button type="button" class="btn-multi-style-trigger" data-table="wages" data-input="wages-search-input"
                   title="Ek saath multiple styles filter karein (Checklist ya Paste)">
                   <span>🎯</span> <span>Multi-Style</span>
                 </button>
+                <button type="button" class="btn-remarks-filter-trigger" id="btn-wages-remarks-filter"
+                  data-remarks-filter-table="wages" style="display: none;"
+                  title="Remarks filter (Excel style) — wahi values show hongi jo Remarks me type ki gayi hain">
+                  <span class="rf-label" id="lbl-wages-remarks-filter">All Remarks</span>
+                  <span class="rf-caret" aria-hidden="true">▾</span>
+                </button>
               </div>
             </div>
 
-            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+            <div class="wages-active-badge-wrap">
               <span class="badge-tag inline" id="wages-active-cont-badge"
-                style="font-size: 0.78rem; padding: 6px 10px; background: rgba(16, 185, 129, 0.12); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-weight: 800;">
+                style="font-size: 0.78rem; padding: 7px 12px; background: rgba(16, 185, 129, 0.12); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); font-weight: 800; white-space: nowrap;">
                 📊 All Cont Pay Sheet
               </span>
             </div>
@@ -2842,6 +2899,73 @@
           </tfoot>
         </table>
       </div>
+    </section>
+
+    <!-- ============================================================== -->
+    <!-- TAB: STYLE 360° (COMPLETE STYLE HISTORY & SEARCH)              -->
+    <!-- ============================================================== -->
+    <section id="style-lookup-view" class="tab-view" role="region" aria-label="Style 360° History" aria-hidden="true">
+      <div class="view-toolbar s360-toolbar">
+        <div>
+          <h2 style="font-size: 1.25rem; font-weight: 800; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+            <span>🔎 Style 360° — Complete Style History</span>
+            <span class="badge-tag inline" id="s360-status-badge" style="display: none;">Ready</span>
+          </h2>
+          <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">
+            Style Code aur Category enter karein — Distribution, Rates, Cut Qty, Receiving &amp; Dispatch Challans, Payment History, Wages &amp; Split, Designer Pcs, aur Pending / Daily Status ek hi jagah dekhein.
+          </p>
+        </div>
+
+        <div style="display: flex; gap: 0.45rem; align-items: center; flex-wrap: wrap;">
+          <button type="button" class="btn btn-success btn-sm" id="btn-s360-whatsapp" disabled
+            style="font-weight: 700; background: #10b981; border-color: #059669; color: #fff;">
+            <span>📸</span> <span>WhatsApp Image</span>
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-s360-print" disabled>
+            <span>🖨️</span> <span>Print / Save PDF</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-s360-clear">
+            <span>✕ Clear</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search & Filter Hero Card -->
+      <div class="s360-search-card">
+        <div class="s360-search-grid">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="s360-style-input" class="s360-label">1. Style Code *</label>
+            <input type="text" id="s360-style-input" class="app-input s360-style-input"
+              list="s360-styles-datalist" placeholder="Type or select style (e.g. JLS-27-046, JST-27-2003...)"
+              autocomplete="off">
+            <datalist id="s360-styles-datalist"></datalist>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="s360-category-select" class="s360-label">2. Category / Item</label>
+            <select id="s360-category-select" class="app-select s360-category-select">
+              <option value="">All Categories (Shirt, Dupatta, etc.)</option>
+              <option value="SHIRT">Shirt</option>
+              <option value="DUPATTA">Dupatta</option>
+              <option value="TROUSER">Trouser</option>
+              <option value="GALA">Gala</option>
+              <option value="SLEEVE">Sleeve</option>
+            </select>
+          </div>
+
+          <div class="form-group s360-search-btn-wrap" style="margin-bottom: 0;">
+            <button type="button" class="btn btn-primary" id="btn-s360-search" style="height: 42px; width: 100%; font-weight: 800;">
+              🔎 View Full Details
+            </button>
+          </div>
+        </div>
+
+        <!-- Category Quick Pills (shown dynamically when a style has categories) -->
+        <div id="s360-category-pills" class="s360-pill-row" style="display: none;"></div>
+      </div>
+
+      <!-- Dynamic Report Container -->
+      <div id="s360-results-container"></div>
     </section>
 
     <!-- ============================================================== -->
@@ -4140,6 +4264,10 @@
                 <span>📊 Executive Dashboard</span>
               </label>
               <label class="perm-checkbox-card">
+                <input type="checkbox" id="perm-tab-style-lookup" checked>
+                <span>🔎 Style 360°</span>
+              </label>
+              <label class="perm-checkbox-card">
                 <input type="checkbox" id="perm-tab-master" checked>
                 <span>📦 Master Inventory</span>
               </label>
@@ -5156,6 +5284,21 @@
               </button>
             </div>
 
+            <!-- Width Fit & Signature Toggles (Visible without scrolling) -->
+            <div style="display: flex; flex-direction: column; gap: 0.35rem; padding: 0.45rem 0.55rem; margin-bottom: 0.55rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+              <label
+                style="display: flex; align-items: center; gap: 0.45rem; font-size: 0.775rem; font-weight: 700; cursor: pointer;">
+                <input type="checkbox" id="print-auto-fit-toggle" checked>
+                <span>100% Page Fit (Zero Cut-Off)</span>
+              </label>
+              <label
+                style="display: flex; align-items: center; gap: 0.45rem; font-size: 0.775rem; font-weight: 700; cursor: pointer;"
+                title="Print aur preview mein neechy sign wali jaga show/hide karein">
+                <input type="checkbox" id="print-signatures-toggle">
+                <span>Show Signatures (Prepared By / Head / Cont)</span>
+              </label>
+            </div>
+
             <!-- Text Alignment Controls (Auto, Left, Center, Right) -->
             <div
               style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.5rem; margin-bottom: 0.55rem;">
@@ -5268,20 +5411,6 @@
                 <span id="val-total-font-size"
                   style="font-family: var(--font-mono); font-size: 0.75rem; font-weight: 800; width: 34px; text-align: right; color: var(--text-main);">9pt</span>
               </div>
-            </div>
-
-            <!-- Width Fit & Signature Toggles -->
-            <div style="display: flex; flex-direction: column; gap: 0.35rem; padding: 0.15rem 0.2rem;">
-              <label
-                style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.775rem; font-weight: 700; cursor: pointer;">
-                <input type="checkbox" id="print-auto-fit-toggle" checked>
-                <span>100% Page Fit (Zero Cut-Off)</span>
-              </label>
-              <label
-                style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.775rem; font-weight: 700; cursor: pointer;">
-                <input type="checkbox" id="print-signatures-toggle" checked>
-                <span>Signature Strip (Prepared By / Head / Cont)</span>
-              </label>
             </div>
           </div>
 
@@ -6699,7 +6828,32 @@
     </div>
   </div>
 
-  <!-- Excel-Style Remarks Filter Popover (Shared for Pending Styles & Payment Sheet) -->
+  <!-- Style 360° WhatsApp Image Preview Modal -->
+  <div id="modal-style360-whatsapp" class="modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-label="Style 360 WhatsApp Image">
+    <div class="modal-card" style="max-width: 960px; width: 96vw; max-height: 92vh; display: flex; flex-direction: column;">
+      <div class="modal-header">
+        <div>
+          <h3 style="margin: 0; font-size: 1.05rem; font-weight: 800;">📸 Style 360° — WhatsApp Image</h3>
+          <p id="s360-wa-subtitle" style="margin: 2px 0 0; font-size: 0.78rem; color: var(--text-muted);">Ready to copy or download as PNG</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-xs" id="btn-s360-wa-close">✕</button>
+      </div>
+      <div class="modal-body" style="overflow: auto; background: #0f172a; padding: 1rem; text-align: center; flex: 1;">
+        <canvas id="s360-whatsapp-canvas" style="max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.45);"></canvas>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap;">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-s360-wa-cancel">Close</button>
+        <button type="button" class="btn btn-success btn-sm" id="btn-s360-wa-copy" style="background: #10b981; border-color: #059669; color: #fff; font-weight: 700;">
+          📋 Copy Image
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-s360-wa-download" style="font-weight: 700;">
+          ⬇️ Download PNG
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Excel-Style Remarks Filter Popover (Shared across all tables with Remarks) -->
   <div id="excel-remarks-filter-popover" class="excel-remarks-popover" role="dialog" aria-label="Filter Remarks" style="display: none;">
     <div class="erf-header">
       <span class="erf-title" id="erf-title">Filter Remarks</span>
@@ -6727,13 +6881,13 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- Scripts -->
-  <script src="data.js?v=101"></script>
-  <script src="db.js?v=101"></script>
-  <script src="app.js?v=101"></script>
+  <script src="data.js?v=105"></script>
+  <script src="db.js?v=105"></script>
+  <script src="app.js?v=105"></script>
   <script>
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=101').catch(err => {
+        navigator.serviceWorker.register('./sw.js?v=105').catch(err => {
           console.log('SW registration note:', err.message);
         });
       });
