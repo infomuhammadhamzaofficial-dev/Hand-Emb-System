@@ -2708,7 +2708,7 @@ function renderReceivingLog() {
         </td>
         <td style="text-align: right; font-family: var(--font-mono); font-weight: 600;">${(item.cut_qty || 0).toLocaleString()}</td>
         <td class="cell-rec-qty">${(item.received_qty || 0).toLocaleString()}</td>
-        <td style="font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(item.remarks || '-')}</td>
+        <td style="font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(item.remarks ? toProperCase(item.remarks) : '-')}</td>
         <td style="text-align: center; white-space: nowrap;">
           ${canEdit ? `<button class="btn btn-secondary btn-sm" style="color: var(--primary); padding: 2px 8px; margin-right: 4px;" onclick="editReceivingLogEntry(${item.id})" title="Edit receiving challan">✏️ Edit</button>` : ''}
           ${canDelete ? `<button class="btn btn-secondary btn-sm" style="color: var(--accent-rose); padding: 2px 7px;" onclick="deleteReceivingLogEntry(${item.id})" title="Delete receiving challan">✕</button>` : ''}
@@ -2988,7 +2988,7 @@ function renderDispatchLog() {
         </td>
         <td style="text-align: right; font-family: var(--font-mono); font-weight: 600;">${cutQty > 0 ? cutQty.toLocaleString() : '-'}</td>
         <td class="cell-dis-qty">${(item.dispatch_qty || 0).toLocaleString()}</td>
-        <td style="font-size: 0.8rem;">${remarkBadge}${escapeHtml(item.remarks || '-')}</td>
+        <td style="font-size: 0.8rem;">${remarkBadge}${escapeHtml(item.remarks ? toProperCase(item.remarks) : '-')}</td>
         <td style="text-align: center; white-space: nowrap;">
           ${canEdit ? `<button class="btn btn-secondary btn-sm" style="color: var(--primary); padding: 2px 8px; margin-right: 4px;" onclick="editDispatchLogEntry(${item.id})" title="Edit dispatch challan">✏️ Edit</button>` : ''}
           ${canDelete ? `<button class="btn btn-secondary btn-sm" style="color: var(--accent-rose); padding: 2px 7px;" onclick="deleteDispatchLogEntry(${item.id})" title="Delete dispatch challan">✕</button>` : ''}
@@ -3238,7 +3238,7 @@ function renderDesignerSamples() {
         <td><span class="badge-tag inline" style="${itemColor}">${escapeHtml(itemCat)}</span></td>
         <td class="cell-rec-qty" style="text-align: right; font-family: var(--font-mono); font-weight: 800;">${(parseInt(item.qty, 10) || 1).toLocaleString()}</td>
         <td style="text-align: center;">${statusBadgeHtml}</td>
-        <td style="font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(item.remarks || 'Designer Sample')}</td>
+        <td style="font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(toProperCase(item.remarks || 'Designer Sample'))}</td>
         <td style="text-align: center; white-space: nowrap;">
           ${canEdit ? `<button class="btn btn-secondary btn-sm" style="color: var(--primary); padding: 2px 8px; margin-right: 4px;" onclick="openDesignerSampleModal(${item.id})" title="Edit designer entry">✏️ Edit</button>` : ''}
           ${canDelete ? `<button class="btn btn-secondary btn-sm" style="color: var(--accent-rose); padding: 2px 7px;" onclick="deleteDesignerSampleAction(${item.id})" title="Delete designer entry">✕</button>` : ''}
@@ -3355,7 +3355,7 @@ async function handleSaveDesignerSample(keepOpenForNext = false) {
   const itemType = (document.getElementById("ds-entry-item")?.value || "Shirt").trim();
   const qty = parseInt(document.getElementById("ds-entry-qty")?.value || "1", 10) || 1;
   const movedToStock = document.getElementById("ds-entry-moved")?.value === "true";
-  const remarks = (document.getElementById("ds-entry-remarks")?.value || "").trim() || "Designer Sample";
+  const remarks = toProperCase((document.getElementById("ds-entry-remarks")?.value || "").trim()) || "Designer Sample";
 
   if (!entryDate) {
     showDesignerModalAlert("Please select a valid Date.");
@@ -3623,7 +3623,7 @@ function getPaymentRowDisplayValues(item, masterLookupMap, seqSr) {
   const rate = (item.rate_per_pc && Number(item.rate_per_pc) > 0) ? Number(item.rate_per_pc) : "";
   const cutQty = item.cut_qty != null ? Number(item.cut_qty) : (Number(item.total_pcs) || 0);
   let deductionPcs = parseInt(item.deduction_pcs != null ? item.deduction_pcs : item.deducted_pcs, 10) || 0;
-  const remarks1 = item.remarks_1 || item.remarks || "";
+  const remarks1 = toProperCase(item.remarks_1 || item.remarks || "");
   if (deductionPcs === 0 && remarks1) {
     const m = remarks1.match(/(\d+)\s*(?:pcs)?\s*(?:deduction|kaat)/i);
     if (m) deductionPcs = parseInt(m[1], 10) || 0;
@@ -5013,21 +5013,21 @@ function renderPendingStylesView() {
           ${canEditRemarks
         ? `<input type="text"
                       class="inline-remark-input ps-remark-input"
-                      value="${escapeHtml(item.remarks || "")}"
+                      value="${escapeHtml(toProperCase(item.remarks || ""))}"
                       placeholder="+ Click to add remark..."
                       data-row-key="${escapeHtml(item.row_key)}"
                       data-style="${escapeHtml(item.style_code)}"
                       data-cat="${escapeHtml(item.category)}"
                       data-is-auto="${item.is_auto ? "1" : "0"}"
                       data-manual-id="${item.manual_id || ""}"
-                      data-saved-val="${escapeHtml(item.remarks || "")}"
+                      data-saved-val="${escapeHtml(toProperCase(item.remarks || ""))}"
                       autocomplete="off"
-                      title="Click to type remarks — auto-saves automatically"
+                      title="Click to pick Quick Remark or type in Proper Case — auto-saves automatically"
                       onfocus="handlePendingRemarkFocus(this)"
                       oninput="handlePendingRemarkInput(this)"
                       onblur="handlePendingRemarkBlur(this)"
                       onkeydown="handlePendingRemarkKey(event, this, ${idx})">`
-        : `<span style="font-size: 0.78rem; color: var(--text-muted);">${escapeHtml(item.remarks || "-")}</span>`}
+        : `<span style="font-size: 0.78rem; color: var(--text-muted);">${escapeHtml(item.remarks ? toProperCase(item.remarks) : "-")}</span>`}
         </td>
         <td style="text-align: center; white-space: nowrap;">
           <div style="display: flex; gap: 4px; justify-content: center; align-items: center;">
@@ -5239,7 +5239,7 @@ async function handleSavePendingStyle(keepOpenForNext = false) {
   const qty = Math.max(0, parseInt(document.getElementById("ps-entry-qty")?.value || "0", 10) || 0);
   const pendingStage = (document.getElementById("ps-entry-stage")?.value || "not_received").trim();
   const floor = (document.getElementById("ps-entry-floor")?.value || "").trim().toUpperCase();
-  const remarks = (document.getElementById("ps-entry-remarks")?.value || "").trim();
+  const remarks = toProperCase((document.getElementById("ps-entry-remarks")?.value || "").trim());
 
   if (!entryDate) {
     showPendingStyleModalAlert("Please select a valid Date.");
@@ -5457,7 +5457,7 @@ function flashPendingRemarkSaved(el) {
 
 async function writePendingRemarkToDb(meta, remarkText) {
   if (!window.db) return;
-  const cleanText = String(remarkText ?? "").trim();
+  const cleanText = toProperCase(String(remarkText ?? "").trim());
   window.lastUserActionTime = Date.now();
 
   if (meta.isAuto) {
@@ -5522,13 +5522,313 @@ async function flushActivePendingRemarkDraft() {
   await activePendingRemarkSaveChain;
 }
 
+// ====================================================================
+// PENDING STYLES QUICK REMARKS POPOVER (2 PRESET + UNLIMITED CUSTOM)
+// ====================================================================
+const PS_CUSTOM_REMARK_STORAGE_KEY = "craftflow_ps_custom_remark_v1";
+const PS_CUSTOM_REMARKS_LIST_KEY = "craftflow_ps_custom_remarks_v2";
+const PS_PRESET_REMARKS_LOWER = new Set(["material not available", "material ok"]);
+const _psQuickRemarkState = {
+  initialized: false,
+  isOpen: false,
+  activeInput: null,
+  isEditingCustom: false,
+  editingIndex: -1 // -1 = adding new custom button, >= 0 = editing existing button
+};
+
+function getPendingCustomRemarksList() {
+  try {
+    const raw = localStorage.getItem(PS_CUSTOM_REMARKS_LIST_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.map(v => toProperCase(String(v || "").trim())).filter(Boolean);
+      }
+    }
+    // Seamless migration from single v1 custom remark
+    const legacy = toProperCase((localStorage.getItem(PS_CUSTOM_REMARK_STORAGE_KEY) || "").trim());
+    if (legacy) {
+      const migrated = [legacy];
+      localStorage.setItem(PS_CUSTOM_REMARKS_LIST_KEY, JSON.stringify(migrated));
+      return migrated;
+    }
+  } catch (e) { }
+  return [];
+}
+
+function savePendingCustomRemarksList(list) {
+  const seen = new Set(PS_PRESET_REMARKS_LOWER);
+  const clean = [];
+  (Array.isArray(list) ? list : []).forEach(item => {
+    const formatted = toProperCase(String(item || "").trim());
+    if (!formatted) return;
+    const low = formatted.toLowerCase();
+    if (seen.has(low)) return;
+    seen.add(low);
+    clean.push(formatted);
+  });
+  try {
+    localStorage.setItem(PS_CUSTOM_REMARKS_LIST_KEY, JSON.stringify(clean));
+  } catch (e) { }
+  renderPendingQuickCustomButtons();
+  return clean;
+}
+
+function renderPendingQuickCustomButtons() {
+  const container = document.getElementById("ps-qr-custom-list");
+  if (!container) return;
+  const list = getPendingCustomRemarksList();
+
+  container.innerHTML = list.map((text, idx) => `
+    <div class="ps-qr-custom-row">
+      <button type="button" class="ps-qr-btn is-custom" data-ps-custom-apply-idx="${idx}" title="Click to apply: ${escapeHtml(text)}">
+        <span>⭐</span> <span>${escapeHtml(text)}</span>
+      </button>
+      <button type="button" class="ps-qr-edit-btn" data-ps-custom-edit-idx="${idx}" title="Edit '${escapeHtml(text)}'" aria-label="Edit custom remark">✏️</button>
+      <button type="button" class="ps-qr-del-btn" data-ps-custom-del-idx="${idx}" title="Delete '${escapeHtml(text)}'" aria-label="Delete custom remark">✕</button>
+    </div>
+  `).join("");
+}
+
+function positionPendingRemarkQuickPopover() {
+  const pop = document.getElementById("ps-remark-quick-popover");
+  const inp = _psQuickRemarkState.activeInput;
+  if (!pop || !inp || !_psQuickRemarkState.isOpen) return;
+
+  const rect = inp.getBoundingClientRect();
+  const popW = Math.min(268, window.innerWidth - 16);
+  pop.style.width = `${popW}px`;
+  const popH = pop.offsetHeight || 200;
+
+  let left = rect.left;
+  if (left + popW > window.innerWidth - 8) left = window.innerWidth - popW - 8;
+  if (left < 8) left = 8;
+
+  let top = rect.bottom + 5;
+  if (top + popH > window.innerHeight - 8 && rect.top - popH - 5 > 8) {
+    top = rect.top - popH - 5;
+  } else if (top + popH > window.innerHeight - 8) {
+    top = Math.max(8, window.innerHeight - popH - 8);
+  }
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+}
+
+function openPendingRemarkQuickPopover(el) {
+  initPendingRemarkQuickPopover();
+  const pop = document.getElementById("ps-remark-quick-popover");
+  if (!pop || !el) return;
+
+  _psQuickRemarkState.activeInput = el;
+  _psQuickRemarkState.isOpen = true;
+  _psQuickRemarkState.isEditingCustom = false;
+  _psQuickRemarkState.editingIndex = -1;
+
+  const editor = document.getElementById("ps-qr-custom-editor");
+  if (editor) editor.style.display = "none";
+
+  renderPendingQuickCustomButtons();
+  pop.style.display = "flex";
+  positionPendingRemarkQuickPopover();
+}
+
+function closePendingRemarkQuickPopover() {
+  const pop = document.getElementById("ps-remark-quick-popover");
+  if (pop) pop.style.display = "none";
+  const editor = document.getElementById("ps-qr-custom-editor");
+  if (editor) editor.style.display = "none";
+  _psQuickRemarkState.isOpen = false;
+  _psQuickRemarkState.isEditingCustom = false;
+  _psQuickRemarkState.editingIndex = -1;
+  _psQuickRemarkState.activeInput = null;
+}
+
+function applyPendingQuickRemark(rawText) {
+  const el = _psQuickRemarkState.activeInput;
+  if (!el) return;
+  const formatted = toProperCase(String(rawText || "").trim());
+  if (!formatted) return;
+
+  handlePendingRemarkFocus(el);
+  el.value = formatted;
+  const rowKey = el.dataset.rowKey || `${el.dataset.style || ""}:::${el.dataset.cat || ""}`;
+  const meta = pendingRemarkDrafts.get(rowKey);
+  if (meta) {
+    if (meta.timer) {
+      clearTimeout(meta.timer);
+      meta.timer = null;
+    }
+    meta.el = el;
+    enqueuePendingRemarkSave(meta, formatted, { isFinalCommit: true, flash: true });
+  }
+  closePendingRemarkQuickPopover();
+  el.blur();
+}
+
+function initPendingRemarkQuickPopover() {
+  if (_psQuickRemarkState.initialized) return;
+  const pop = document.getElementById("ps-remark-quick-popover");
+  if (!pop) return;
+  _psQuickRemarkState.initialized = true;
+
+  // Prevent mousedown inside popover buttons from blurring the input before click fires
+  pop.addEventListener("mousedown", (e) => {
+    if (e.target.id !== "inp-ps-quick-custom") {
+      e.preventDefault();
+    }
+  });
+
+  // Preset buttons 1 & 2
+  pop.querySelectorAll("[data-ps-quick-remark]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      applyPendingQuickRemark(btn.getAttribute("data-ps-quick-remark"));
+    });
+  });
+
+  const customEditor = document.getElementById("ps-qr-custom-editor");
+  const customInp = document.getElementById("inp-ps-quick-custom");
+  const saveBtn = document.getElementById("btn-ps-qr-custom-save");
+  if (customInp) attachProperCaseInputHandler(customInp);
+
+  const openCustomEditor = (idx = -1) => {
+    const list = getPendingCustomRemarksList();
+    _psQuickRemarkState.isEditingCustom = true;
+    _psQuickRemarkState.editingIndex = idx;
+    if (customEditor) customEditor.style.display = "flex";
+    if (saveBtn) saveBtn.textContent = idx >= 0 ? "Update" : "Add Button";
+    if (customInp) {
+      customInp.value = idx >= 0 ? (list[idx] || "") : "";
+      customInp.placeholder = idx >= 0 ? "Remark update karein..." : "Naya custom remark likhein...";
+      setTimeout(() => { customInp.focus(); customInp.select(); }, 10);
+    }
+    positionPendingRemarkQuickPopover();
+  };
+
+  // Delegated click handlers for dynamic unlimited custom buttons (apply / edit / delete)
+  document.getElementById("ps-qr-custom-list")?.addEventListener("click", (e) => {
+    const applyBtn = e.target.closest("[data-ps-custom-apply-idx]");
+    if (applyBtn) {
+      const idx = parseInt(applyBtn.getAttribute("data-ps-custom-apply-idx"), 10);
+      const list = getPendingCustomRemarksList();
+      if (list[idx]) applyPendingQuickRemark(list[idx]);
+      return;
+    }
+    const editBtn = e.target.closest("[data-ps-custom-edit-idx]");
+    if (editBtn) {
+      const idx = parseInt(editBtn.getAttribute("data-ps-custom-edit-idx"), 10);
+      openCustomEditor(idx);
+      return;
+    }
+    const delBtn = e.target.closest("[data-ps-custom-del-idx]");
+    if (delBtn) {
+      const idx = parseInt(delBtn.getAttribute("data-ps-custom-del-idx"), 10);
+      const list = getPendingCustomRemarksList();
+      const removed = list[idx];
+      if (removed !== undefined) {
+        list.splice(idx, 1);
+        savePendingCustomRemarksList(list);
+        if (_psQuickRemarkState.editingIndex === idx) {
+          _psQuickRemarkState.isEditingCustom = false;
+          _psQuickRemarkState.editingIndex = -1;
+          if (customEditor) customEditor.style.display = "none";
+        }
+        showToast(`Removed "${removed}"`, "info");
+        positionPendingRemarkQuickPopover();
+      }
+    }
+  });
+
+  // Add new custom remark button
+  document.getElementById("btn-ps-quick-add-custom")?.addEventListener("click", () => {
+    openCustomEditor(-1);
+  });
+
+  document.getElementById("btn-ps-qr-custom-cancel")?.addEventListener("click", () => {
+    _psQuickRemarkState.isEditingCustom = false;
+    _psQuickRemarkState.editingIndex = -1;
+    if (customEditor) customEditor.style.display = "none";
+    positionPendingRemarkQuickPopover();
+    _psQuickRemarkState.activeInput?.focus();
+  });
+
+  const commitCustomBtn = () => {
+    const val = toProperCase((customInp?.value || "").trim());
+    if (!val) {
+      showToast("Custom remark khali nahi ho sakta.", "info");
+      return;
+    }
+    const low = val.toLowerCase();
+    const list = getPendingCustomRemarksList();
+    const editIdx = _psQuickRemarkState.editingIndex;
+
+    if (PS_PRESET_REMARKS_LOWER.has(low)) {
+      showToast(`"${val}" pehle se preset button mein mojood hai.`, "info");
+      return;
+    }
+    const dupIdx = list.findIndex((item, i) => i !== editIdx && item.toLowerCase() === low);
+    if (dupIdx >= 0) {
+      showToast(`"${val}" pehle se list mein mojood hai.`, "info");
+      return;
+    }
+
+    if (editIdx >= 0 && editIdx < list.length) {
+      list[editIdx] = val;
+      savePendingCustomRemarksList(list);
+      showToast(`✓ Updated: "${val}"`, "success");
+    } else {
+      list.push(val);
+      savePendingCustomRemarksList(list);
+      showToast(`✓ Added custom button: "${val}"`, "success");
+    }
+
+    _psQuickRemarkState.isEditingCustom = false;
+    _psQuickRemarkState.editingIndex = -1;
+    if (customInp) customInp.value = "";
+    if (customEditor) customEditor.style.display = "none";
+    positionPendingRemarkQuickPopover();
+    if (_psQuickRemarkState.activeInput) {
+      _psQuickRemarkState.activeInput.focus();
+    }
+  };
+
+  saveBtn?.addEventListener("click", commitCustomBtn);
+  customInp?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      commitCustomBtn();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      document.getElementById("btn-ps-qr-custom-cancel")?.click();
+    }
+  });
+
+  document.getElementById("btn-ps-qr-close")?.addEventListener("click", closePendingRemarkQuickPopover);
+
+  document.addEventListener("click", (e) => {
+    if (!_psQuickRemarkState.isOpen) return;
+    if (pop.contains(e.target)) return;
+    if (e.target.classList && e.target.classList.contains("ps-remark-input")) return;
+    closePendingRemarkQuickPopover();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && _psQuickRemarkState.isOpen && !_psQuickRemarkState.isEditingCustom) {
+      closePendingRemarkQuickPopover();
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if (_psQuickRemarkState.isOpen) positionPendingRemarkQuickPopover();
+  });
+}
+
 function handlePendingRemarkFocus(el) {
   if (!el) return;
   const rowKey = el.dataset.rowKey || `${el.dataset.style || ""}:::${el.dataset.cat || ""}`;
   if (!pendingRemarkDrafts.has(rowKey)) {
-    const baseline = el.dataset.savedVal !== undefined
+    const baseline = toProperCase(el.dataset.savedVal !== undefined
       ? el.dataset.savedVal
-      : (el.defaultValue !== undefined ? el.defaultValue : (el.value || ""));
+      : (el.defaultValue !== undefined ? el.defaultValue : (el.value || "")));
     pendingRemarkDrafts.set(rowKey, {
       el,
       rowKey,
@@ -5541,6 +5841,7 @@ function handlePendingRemarkFocus(el) {
       timer: null
     });
   }
+  openPendingRemarkQuickPopover(el);
 }
 window.handlePendingRemarkFocus = handlePendingRemarkFocus;
 
@@ -5548,6 +5849,16 @@ function handlePendingRemarkInput(el) {
   if (!el) return;
   if (!window.db.canUserAccessTab("pending_styles")) return;
   window.lastUserActionTime = Date.now();
+  // Enforce live Proper Case while preserving cursor position
+  const start = el.selectionStart;
+  const end = el.selectionEnd;
+  const proper = toProperCase(el.value);
+  if (el.value !== proper) {
+    el.value = proper;
+    if (start !== null && end !== null) {
+      try { el.setSelectionRange(start, end); } catch (e) { }
+    }
+  }
   handlePendingRemarkFocus(el);
   const rowKey = el.dataset.rowKey || `${el.dataset.style || ""}:::${el.dataset.cat || ""}`;
   const meta = pendingRemarkDrafts.get(rowKey);
@@ -5555,7 +5866,7 @@ function handlePendingRemarkInput(el) {
 
   meta.el = el;
   if (meta.timer) clearTimeout(meta.timer);
-  const valSnapshot = el.value;
+  const valSnapshot = toProperCase(el.value);
   meta.timer = setTimeout(() => {
     meta.timer = null;
     enqueuePendingRemarkSave(meta, valSnapshot, { isFinalCommit: false, flash: true });
@@ -5565,6 +5876,8 @@ window.handlePendingRemarkInput = handlePendingRemarkInput;
 
 function handlePendingRemarkBlur(el) {
   if (!el) return;
+  const properFinal = toProperCase(el.value.trim());
+  if (el.value !== properFinal) el.value = properFinal;
   const rowKey = el.dataset.rowKey || `${el.dataset.style || ""}:::${el.dataset.cat || ""}`;
   const meta = pendingRemarkDrafts.get(rowKey);
   if (!meta) return;
@@ -5573,12 +5886,19 @@ function handlePendingRemarkBlur(el) {
     clearTimeout(meta.timer);
     meta.timer = null;
   }
-  const finalVal = el.value;
+  const finalVal = properFinal;
   enqueuePendingRemarkSave(meta, finalVal, { isFinalCommit: true, flash: true }).finally(() => {
     if (document.activeElement !== meta.el) {
       pendingRemarkDrafts.delete(rowKey);
     }
   });
+  setTimeout(() => {
+    if (_psQuickRemarkState.isOpen && !_psQuickRemarkState.isEditingCustom &&
+        document.activeElement !== _psQuickRemarkState.activeInput &&
+        !(document.activeElement && document.activeElement.closest && document.activeElement.closest("#ps-remark-quick-popover"))) {
+      closePendingRemarkQuickPopover();
+    }
+  }, 150);
 }
 window.handlePendingRemarkBlur = handlePendingRemarkBlur;
 
@@ -8360,9 +8680,39 @@ function initGlobalInputFormatters() {
     "payment-contractor",
     "cont-name",
     "quick-remarks-input",
-    "ps-entry-contractor"
+    "ps-entry-contractor",
+    "entry-remarks",
+    "edit-log-remarks",
+    "ds-entry-remarks",
+    "ps-entry-remarks",
+    "payment-remarks-1",
+    "dist-entry-remarks",
+    "wages-entry-remarks",
+    "adv-notes",
+    "sheet-setup-notes",
+    "parcha-input-notes"
   ];
   contractorIds.forEach(id => attachProperCaseInputHandler(id));
+
+  // Enforce Proper Case live on dynamically rendered inline remarks inputs (Wages & Split modal)
+  if (!document._dynamicRemarksProperCaseAttached) {
+    document._dynamicRemarksProperCaseAttached = true;
+    document.addEventListener("input", (e) => {
+      const t = e.target;
+      if (!t || !t.matches) return;
+      if (t.matches('.wages-inline-text[data-field="remarks"], #table-split-rows input[type="text"].wages-inline-text')) {
+        const start = t.selectionStart;
+        const end = t.selectionEnd;
+        const proper = toProperCase(t.value);
+        if (t.value !== proper) {
+          t.value = proper;
+          if (start !== null && end !== null) {
+            try { t.setSelectionRange(start, end); } catch (err) { }
+          }
+        }
+      }
+    });
+  }
 }
 window.initGlobalInputFormatters = initGlobalInputFormatters;
 
@@ -9252,7 +9602,7 @@ async function saveMasterEntryFromForm() {
   const contractor = toProperCase((document.getElementById("entry-contractor")?.value || "").trim());
   const ship = (document.getElementById("entry-ship")?.value || "").trim();
   const cutQty = parseInt(document.getElementById("entry-cut-qty")?.value, 10) || 0;
-  const remarks = (document.getElementById("entry-remarks")?.value || "").trim();
+  const remarks = toProperCase((document.getElementById("entry-remarks")?.value || "").trim());
   const targetDate = (document.getElementById("entry-target-date")?.value || "").trim();
 
   // 1. Validations
@@ -9795,7 +10145,7 @@ async function saveEditLogFromForm() {
   const contractor = toProperCase((document.getElementById("edit-log-contractor")?.value || "").trim());
   const cutQty = parseInt(document.getElementById("edit-log-cut-qty")?.value, 10) || 0;
   const qty = parseInt(document.getElementById("edit-log-qty")?.value, 10) || 0;
-  const remarks = (document.getElementById("edit-log-remarks")?.value || "").trim();
+  const remarks = toProperCase((document.getElementById("edit-log-remarks")?.value || "").trim());
 
   const alertBox = document.getElementById("modal-edit-alert");
   const showAlert = (msg) => {
@@ -12949,7 +13299,7 @@ function renderPaymentSheet() {
 
         // Inline deduction calculation
         let deductionPcs = parseInt(item.deduction_pcs != null ? item.deduction_pcs : item.deducted_pcs, 10) || 0;
-        const remarks1 = item.remarks_1 || item.remarks || "";
+        const remarks1 = toProperCase(item.remarks_1 || item.remarks || "");
         if (deductionPcs === 0 && remarks1) {
           const m = remarks1.match(/(\d+)\s*(?:pcs)?\s*(?:deduction|kaat)/i);
           if (m) {
@@ -13835,10 +14185,11 @@ function handlePaymentStyleAutoFetch() {
 function appendModalRemark1(text) {
   const inp = document.getElementById("payment-remarks-1");
   if (!inp) return;
+  const properText = toProperCase(text);
   if (!inp.value.trim()) {
-    inp.value = text;
+    inp.value = properText;
   } else {
-    inp.value = `${inp.value} / ${text}`;
+    inp.value = toProperCase(`${inp.value} / ${properText}`);
   }
 }
 
@@ -13880,7 +14231,7 @@ async function savePaymentEntryFromForm() {
     totalBal = balStock + balHemb;
   }
 
-  const remarks1 = (document.getElementById("payment-remarks-1")?.value || "").trim();
+  const remarks1 = toProperCase((document.getElementById("payment-remarks-1")?.value || "").trim());
   const remarks2 = (document.getElementById("payment-remarks-2")?.value || "").trim();
   const isFlagged = document.getElementById("payment-is-flagged")?.checked || false;
   const imageData = document.getElementById("payment-image-data")?.value || "";
@@ -14115,12 +14466,12 @@ function formatRemarksWithDeduction(currentRemarks, deductionVal) {
   const ded = parseInt(deductionVal, 10) || 0;
   if (ded > 0) {
     if (baseRemarks) {
-      return `${baseRemarks} / ${ded} pcs deduction`;
+      return toProperCase(`${baseRemarks} / ${ded} Pcs Deduction`);
     } else {
-      return `${ded} pcs deduction`;
+      return toProperCase(`${ded} Pcs Deduction`);
     }
   } else {
-    return baseRemarks;
+    return toProperCase(baseRemarks);
   }
 }
 window.formatRemarksWithDeduction = formatRemarksWithDeduction;
@@ -15235,7 +15586,7 @@ async function saveDistributionEntryAction(e, keepOpenForNext = true) {
   const rate = parseFloat(document.getElementById("dist-entry-rate")?.value || "0") || 0;
   const item = (document.getElementById("dist-entry-item")?.value || "SHIRT").trim().toUpperCase();
   const floor = (document.getElementById("dist-entry-floor")?.value || "").trim().toUpperCase();
-  const remarks = (document.getElementById("dist-entry-remarks")?.value || "").trim();
+  const remarks = toProperCase((document.getElementById("dist-entry-remarks")?.value || "").trim());
 
   if (!styleCode) {
     showToast("Please enter Style Code.", "error");
@@ -20971,7 +21322,7 @@ function renderContractorWagesView() {
           <td><strong>${escapeHtml(a.contractor_name)}</strong></td>
           <td>${typeLabel}</td>
           <td style="text-align: right; font-family: var(--font-mono); font-weight: 800;">Rs. ${(Number(a.amount) || 0).toLocaleString()}</td>
-          <td>${escapeHtml(a.notes || '-')}</td>
+          <td>${escapeHtml(a.notes ? toProperCase(a.notes) : '-')}</td>
           <td style="text-align: center;">
             ${canDelete ? `<button type="button" class="btn btn-secondary btn-xs" style="color: var(--accent-rose);" onclick="deleteWagesAdvanceAction('${escapeHtml(a.id)}')">✕</button>` : '—'}
           </td>
@@ -21138,7 +21489,7 @@ function renderContractorWagesView() {
         <td>
           <input type="text" class="wages-inline-text"
             data-wages-row="${idx}" data-wages-col="5" data-id="${escapeHtml(r.id)}" data-field="remarks" data-orig="${escapeHtml(r.remarks || '')}"
-            value="${escapeHtml(r.remarks || '')}" placeholder="Remarks..." ${!canEdit ? 'disabled' : ''}
+            value="${escapeHtml(toProperCase(r.remarks || ''))}" placeholder="Remarks..." ${!canEdit ? 'disabled' : ''}
             onkeydown="handleWagesGridKeyDown(event, ${idx}, 5)"
             onchange="handleWagesInlineChange(this, '${escapeHtml(r.id)}', 'remarks')">
         </td>
@@ -23004,7 +23355,7 @@ function renderSplitModalRowsTable() {
           ${m.commPerPc > 0 ? m.commPerPc.toLocaleString() : '0'}
         </td>
         <td>
-          <input type="text" class="wages-inline-text" style="min-width: 135px;" value="${escapeHtml(r.remarks || '')}"
+          <input type="text" class="wages-inline-text" style="min-width: 135px;" value="${escapeHtml(toProperCase(r.remarks || ''))}"
             data-split-row="${idx}" data-split-col="3"
             onkeydown="handleSplitGridKeyDown(event, ${idx}, 3)"
             onchange="updateSplitModalRow(${idx}, 'remarks', this.value)">

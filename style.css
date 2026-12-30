@@ -11959,3 +11959,225 @@ body.is-printing-parcha .app-footer {
 .th-excel-filter-btn {
   flex-shrink: 0;
 }
+
+/* ================================================================
+   PENDING STYLES QUICK REMARKS POPOVER (3 BUTTONS)
+   ================================================================ */
+.ps-remark-quick-popover {
+  position: fixed;
+  z-index: 10550;
+  width: 248px;
+  max-width: calc(100vw - 16px);
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-md, 10px);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.22), 0 3px 10px rgba(15, 23, 42, 0.12);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ps-qr-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.36rem 0.62rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.ps-qr-close {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  cursor: pointer;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.ps-qr-close:hover {
+  background: var(--bg-card-hover);
+  color: var(--text-main);
+}
+
+.ps-qr-btn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.5rem;
+}
+
+.ps-qr-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  width: 100%;
+  padding: 0.42rem 0.62rem;
+  border-radius: var(--radius-sm, 7px);
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.13s ease;
+}
+
+.ps-qr-btn.is-na {
+  border-color: rgba(244, 63, 94, 0.4);
+  background: rgba(244, 63, 94, 0.08);
+  color: #e11d48;
+}
+
+[data-theme="dark"] .ps-qr-btn.is-na {
+  color: #fda4af;
+}
+
+.ps-qr-btn.is-na:hover {
+  background: #f43f5e;
+  border-color: #e11d48;
+  color: #ffffff;
+}
+
+.ps-qr-btn.is-ok {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.1);
+  color: #059669;
+}
+
+[data-theme="dark"] .ps-qr-btn.is-ok {
+  color: #6ee7b7;
+}
+
+.ps-qr-btn.is-ok:hover {
+  background: #10b981;
+  border-color: #059669;
+  color: #ffffff;
+}
+
+.ps-qr-custom-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 175px;
+  overflow-y: auto;
+}
+
+.ps-qr-custom-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+
+.ps-qr-add-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.38rem 0.6rem;
+  border-radius: var(--radius-sm, 7px);
+  border: 1.5px dashed var(--border-color);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.13s ease;
+}
+
+.ps-qr-add-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: rgba(59, 130, 246, 0.06);
+}
+
+.ps-qr-del-btn {
+  flex-shrink: 0;
+  width: 28px;
+  border-radius: var(--radius-sm, 7px);
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-surface);
+  color: #f43f5e;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ps-qr-del-btn:hover {
+  background: #f43f5e;
+  border-color: #e11d48;
+  color: #ffffff;
+}
+
+.ps-qr-btn.is-custom {
+  flex: 1;
+  min-width: 0;
+  border-color: rgba(59, 130, 246, 0.42);
+  background: rgba(59, 130, 246, 0.08);
+  color: var(--primary);
+}
+
+.ps-qr-btn.is-custom span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ps-qr-btn.is-custom:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.ps-qr-edit-btn {
+  flex-shrink: 0;
+  width: 32px;
+  border-radius: var(--radius-sm, 7px);
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ps-qr-edit-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--bg-card-hover);
+}
+
+.ps-qr-editor {
+  padding: 0 0.5rem 0.5rem;
+  border-top: 1px dashed var(--border-color);
+  padding-top: 0.45rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+
+.ps-qr-custom-input {
+  height: 32px !important;
+  font-size: 0.78rem !important;
+  padding: 0 0.55rem !important;
+}
+
+.ps-qr-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}

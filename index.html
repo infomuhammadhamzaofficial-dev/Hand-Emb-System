@@ -33,7 +33,7 @@
   <title>Hamza Flow - Hand Embroidery Production & Inventory SaaS</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=109">
+  <link rel="stylesheet" href="style.css?v=111">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="shortcut icon" href="icon-192.png">
 </head>
@@ -6920,6 +6920,36 @@
     </div>
   </div>
 
+  <!-- Pending Styles Quick Remarks Popover (2 Preset + Unlimited Custom Buttons) -->
+  <div id="ps-remark-quick-popover" class="ps-remark-quick-popover" role="dialog" aria-label="Quick Remarks"
+    style="display: none;">
+    <div class="ps-qr-header">
+      <span>Quick Remarks</span>
+      <button type="button" class="ps-qr-close" id="btn-ps-qr-close" title="Close" aria-label="Close">✕</button>
+    </div>
+    <div class="ps-qr-btn-list">
+      <button type="button" class="ps-qr-btn is-na" data-ps-quick-remark="Material Not Available">
+        <span>🚫</span> <span>Material Not Available</span>
+      </button>
+      <button type="button" class="ps-qr-btn is-ok" data-ps-quick-remark="Material Ok">
+        <span>✅</span> <span>Material Ok</span>
+      </button>
+      <div id="ps-qr-custom-list" class="ps-qr-custom-list"></div>
+      <button type="button" class="ps-qr-add-btn" id="btn-ps-quick-add-custom"
+        title="Naya custom remark button add karein">
+        <span>➕</span> <span>Add Custom Remark</span>
+      </button>
+    </div>
+    <div class="ps-qr-editor" id="ps-qr-custom-editor" style="display: none;">
+      <input type="text" id="inp-ps-quick-custom" class="app-input ps-qr-custom-input"
+        placeholder="Apna custom remark likhein..." autocomplete="off">
+      <div class="ps-qr-editor-actions">
+        <button type="button" class="btn btn-secondary btn-xs" id="btn-ps-qr-custom-cancel">Cancel</button>
+        <button type="button" class="btn btn-primary btn-xs" id="btn-ps-qr-custom-save">Save Button</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Excel-Style Remarks Filter Popover (Shared across all tables with Remarks) -->
   <div id="excel-remarks-filter-popover" class="excel-remarks-popover" role="dialog" aria-label="Filter Remarks"
     style="display: none;">
@@ -6950,13 +6980,13 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- Scripts -->
-  <script src="data.js?v=109"></script>
-  <script src="db.js?v=109"></script>
-  <script src="app.js?v=109"></script>
+  <script src="data.js?v=111"></script>
+  <script src="db.js?v=111"></script>
+  <script src="app.js?v=111"></script>
   <script>
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=109').catch(err => {
+        navigator.serviceWorker.register('./sw.js?v=111').catch(err => {
           console.log('SW registration note:', err.message);
         });
       });
