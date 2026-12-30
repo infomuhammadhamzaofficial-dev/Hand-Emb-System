@@ -507,6 +507,24 @@ function initMobileNav() {
   if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
   if (backdrop) backdrop.addEventListener("click", closeDrawer);
   if (chipBtn) chipBtn.addEventListener("click", openDrawer);
+  document.getElementById("btn-mobile-profile-menu")?.addEventListener("click", () => {
+    openDrawer();
+    if (drawer) {
+      setTimeout(() => { drawer.scrollTop = drawer.scrollHeight; }, 120);
+    }
+  });
+  document.getElementById("mobile-btn-open-calc")?.addEventListener("click", () => {
+    closeDrawer();
+    document.getElementById("btn-toggle-calculator")?.click();
+  });
+  document.getElementById("mobile-btn-open-users")?.addEventListener("click", () => {
+    closeDrawer();
+    document.getElementById("btn-open-user-mgmt")?.click();
+  });
+  document.getElementById("mobile-btn-user-logout")?.addEventListener("click", () => {
+    closeDrawer();
+    document.getElementById("btn-user-logout")?.click();
+  });
 
   document.querySelectorAll(".mobile-nav-item").forEach(item => {
     item.addEventListener("click", () => {
@@ -1760,8 +1778,8 @@ function updateMultiStyleButtonBadges() {
   const dailyClear = document.getElementById("btn-clear-daily-filter");
   if (dailyClear) {
     const hasDailyQuery = Boolean((document.getElementById("daily-search-input")?.value || "").trim());
-    const hasDailyRemarks = typeof isExcelRemarksFilterActive === "function" && isExcelRemarksFilterActive("daily");
-    dailyClear.style.display = (hasDailyQuery || hasDailyRemarks) ? "inline-flex" : "none";
+    const hasDailyColFilter = typeof isAnyExcelColFilterActive === "function" && isAnyExcelColFilterActive("daily");
+    dailyClear.style.display = (hasDailyQuery || hasDailyColFilter) ? "inline-flex" : "none";
   }
 }
 
@@ -2023,6 +2041,9 @@ function getFilteredMasterInventory(override = null) {
     ? String(override.selectedDeadline || "").trim()
     : (document.getElementById("filter-master-deadline")?.value || "").trim();
 
+  const skipColFilters = Boolean(override && override.skipColFilters);
+  const colFilterActive = !skipColFilters && isAnyExcelColFilterActive("master");
+
   let list = window.db?.getMasterInventory ? window.db.getMasterInventory() : [];
   list = list.filter(item => {
     const resolvedCont = resolveLogContractor(item);
@@ -2056,7 +2077,9 @@ function getFilteredMasterInventory(override = null) {
       else if (selectedDeadline === "on_track") deadlinePassed = (status === "on_schedule");
     }
 
-    return queryPassed && contractorPassed && categoryPassed && balancePassed && deadlinePassed;
+    const colPassed = !colFilterActive || matchesAllExcelColFilters("master", item);
+
+    return queryPassed && contractorPassed && categoryPassed && balancePassed && deadlinePassed && colPassed;
   });
 
   return list;
@@ -2137,7 +2160,8 @@ function renderMasterInventory() {
   const list = getFilteredMasterInventory();
 
   const totalFilteredCount = list.length;
-  const isSearchActive = Boolean(searchQuery);
+  const isColFiltered = isAnyExcelColFilterActive("master");
+  const isSearchActive = Boolean(searchQuery || isColFiltered);
   const displayLimit = isSearchActive ? 500 : 50;
   const displayList = list.slice(0, displayLimit);
 
@@ -2145,7 +2169,7 @@ function renderMasterInventory() {
   const masterBadge = document.getElementById("master-records-badge");
   if (masterBadge) {
     if (isSearchActive) {
-      masterBadge.textContent = `Search results: ${displayList.length} of ${totalFilteredCount}`;
+      masterBadge.textContent = `${isColFiltered ? "Filtered" : "Search results"}: ${displayList.length} of ${totalFilteredCount}`;
     } else if (totalFilteredCount > displayLimit) {
       masterBadge.textContent = `Showing latest 50 of ${totalFilteredCount} records (use search for older)`;
     } else {
@@ -2154,6 +2178,7 @@ function renderMasterInventory() {
   }
 
   updateMultiStyleButtonBadges();
+  updateExcelRemarksFilterButtons("master");
 
   if (list.length === 0) {
     const isFiltered = !!(searchQuery || selectedContractor || selectedCategory || selectedBalance || selectedDeadline);
@@ -2580,7 +2605,7 @@ function renderReceivingLog() {
   const selectedCont = document.getElementById("filter-rec-contractor")?.value || "";
   const dateFromVal = document.getElementById("filter-rec-date-from")?.value || "";
   const dateToVal = document.getElementById("filter-rec-date-to")?.value || "";
-  const remFilterActive = isExcelRemarksFilterActive("receiving");
+  const colFilterActive = isAnyExcelColFilterActive("receiving");
 
   let list = window.db.getReceivingLogs();
 
@@ -2602,20 +2627,20 @@ function renderReceivingLog() {
       (item.contractor_name || "").toLowerCase() === selectedCont.toLowerCase() ||
       resolvedCont.toLowerCase() === selectedCont.toLowerCase();
     const datePassed = matchesLogDateFilter(item.date_receive, dateFromVal, dateToVal);
-    const remPassed = !remFilterActive || matchesExcelRemarksFilter("receiving", item.remarks || "");
+    const colPassed = !colFilterActive || matchesAllExcelColFilters("receiving", item);
 
-    return queryPassed && catPassed && contPassed && datePassed && remPassed;
+    return queryPassed && catPassed && contPassed && datePassed && colPassed;
   });
 
   // Ensure latest / updated entries are first (descending by SR or ID)
   list.sort((a, b) => (parseInt(b.sr_no, 10) || parseInt(b.id, 10) || 0) - (parseInt(a.sr_no, 10) || parseInt(a.id, 10) || 0));
 
   const totalFilteredCount = list.length;
-  const isFilterActive = Boolean(searchQuery || selectedCat || selectedCont || dateFromVal || dateToVal || remFilterActive);
+  const isFilterActive = Boolean(searchQuery || selectedCat || selectedCont || dateFromVal || dateToVal || colFilterActive);
   const displayLimit = isFilterActive ? 500 : 50;
   const displayList = list.slice(0, displayLimit);
   updateMultiStyleButtonBadges();
-  updateExcelRemarksFilterButtons();
+  updateExcelRemarksFilterButtons("receiving");
 
   // Update records count badge in toolbar
   const recBadge = document.getElementById("rec-records-badge");
@@ -2840,7 +2865,8 @@ function renderDispatchLog() {
   const selectedCont = document.getElementById("filter-dis-contractor")?.value || "";
   const dateFromVal = document.getElementById("filter-dis-date-from")?.value || "";
   const dateToVal = document.getElementById("filter-dis-date-to")?.value || "";
-  const remFilterActive = isExcelRemarksFilterActive("dispatch");
+  const colFilterActive = isAnyExcelColFilterActive("dispatch");
+  const dispatchMasterMap = colFilterActive ? buildMasterCutLookupMapForDispatch() : null;
 
   let list = window.db.getDispatchLogs();
 
@@ -2862,20 +2888,20 @@ function renderDispatchLog() {
       (item.contractor_name || "").toLowerCase() === selectedCont.toLowerCase() ||
       resolvedCont.toLowerCase() === selectedCont.toLowerCase();
     const datePassed = matchesLogDateFilter(item.date_dispatch, dateFromVal, dateToVal);
-    const remPassed = !remFilterActive || matchesExcelRemarksFilter("dispatch", item.remarks || "");
+    const colPassed = !colFilterActive || matchesAllExcelColFilters("dispatch", item, null, { dispatchMasterMap });
 
-    return queryPassed && catPassed && contPassed && datePassed && remPassed;
+    return queryPassed && catPassed && contPassed && datePassed && colPassed;
   });
 
   // Ensure latest / updated entries are first (descending by SR or ID)
   list.sort((a, b) => (parseInt(b.sr_no, 10) || parseInt(b.id, 10) || 0) - (parseInt(a.sr_no, 10) || parseInt(a.id, 10) || 0));
 
   const totalFilteredCount = list.length;
-  const isFilterActive = Boolean(searchQuery || selectedCat || selectedCont || dateFromVal || dateToVal || remFilterActive);
+  const isFilterActive = Boolean(searchQuery || selectedCat || selectedCont || dateFromVal || dateToVal || colFilterActive);
   const displayLimit = isFilterActive ? 500 : 50;
   const displayList = list.slice(0, displayLimit);
   updateMultiStyleButtonBadges();
-  updateExcelRemarksFilterButtons();
+  updateExcelRemarksFilterButtons("dispatch");
 
   // Update records count badge in toolbar
   const disBadge = document.getElementById("dis-records-badge");
@@ -3102,6 +3128,7 @@ function initDesignerSamplesView() {
 
 function getFilteredDesignerSamples(searchOverride = undefined, options = {}) {
   const ignoreRemarks = Boolean(options && options.ignoreRemarks);
+  const skipColFilters = Boolean(options && options.skipColFilters);
   const searchQuery = searchOverride !== undefined
     ? String(searchOverride || "").trim()
     : (document.getElementById("ds-search-input")?.value || "").trim();
@@ -3109,8 +3136,8 @@ function getFilteredDesignerSamples(searchOverride = undefined, options = {}) {
   const selectedStatus = document.getElementById("filter-ds-status")?.value || "";
   const dateFromVal = document.getElementById("filter-ds-date-from")?.value || "";
   const dateToVal = document.getElementById("filter-ds-date-to")?.value || "";
-  const remFilterActive = !ignoreRemarks && isExcelRemarksFilterActive("designer");
-  const isFilterActive = Boolean(searchQuery || selectedItem || selectedStatus || dateFromVal || dateToVal || isExcelRemarksFilterActive("designer"));
+  const colFilterActive = !skipColFilters && isAnyExcelColFilterActive("designer");
+  const isFilterActive = Boolean(searchQuery || selectedItem || selectedStatus || dateFromVal || dateToVal || isAnyExcelColFilterActive("designer"));
 
   let list = window.db.getDesignerSamples();
   list = list.filter(item => {
@@ -3125,9 +3152,9 @@ function getFilteredDesignerSamples(searchOverride = undefined, options = {}) {
     const itemPassed = !selectedItem || (item.item_type || "").toLowerCase() === selectedItem.toLowerCase();
     const statusPassed = !selectedStatus || (selectedStatus === "moved" ? Boolean(item.moved_to_stock) : !Boolean(item.moved_to_stock));
     const datePassed = matchesLogDateFilter(item.entry_date, dateFromVal, dateToVal);
-    const remPassed = !remFilterActive || matchesExcelRemarksFilter("designer", item.remarks || "");
+    const colPassed = !colFilterActive || matchesAllExcelColFilters("designer", item, ignoreRemarks ? "remarks" : null);
 
-    return queryPassed && itemPassed && statusPassed && datePassed && remPassed;
+    return queryPassed && itemPassed && statusPassed && datePassed && colPassed;
   });
 
   list.sort((a, b) => (parseInt(b.sr_no, 10) || parseInt(b.id, 10) || 0) - (parseInt(a.sr_no, 10) || parseInt(a.id, 10) || 0));
@@ -3540,19 +3567,23 @@ function doesPaymentPeriodMatch(itemPeriodRaw, activePeriodRaw) {
 window.doesPaymentPeriodMatch = doesPaymentPeriodMatch;
 
 const EXCEL_REMARKS_BLANK_KEY = "__BLANK__";
-const excelRemarksFilterState = {
-  receiving: { active: false, selected: new Set() },
-  dispatch: { active: false, selected: new Set() },
-  designer: { active: false, selected: new Set() },
-  daily: { active: false, selected: new Set() },
-  pending: { active: false, selected: new Set() },
-  payment: { active: false, selected: new Set() },
-  wages: { active: false, selected: new Set() }
+const excelColFilterState = {
+  master: new Map(),
+  receiving: new Map(),
+  dispatch: new Map(),
+  designer: new Map(),
+  daily: new Map(),
+  distribution: new Map(),
+  pending: new Map(),
+  payment: new Map(),
+  wages: new Map(),
+  trash: new Map()
 };
 const excelRemarksPopoverState = {
   initialized: false,
   isOpen: false,
   tableKey: null,
+  colKey: null,
   anchorEl: null,
   allOptions: [],
   draftSelected: new Set(),
@@ -3560,7 +3591,386 @@ const excelRemarksPopoverState = {
   searchTerm: ""
 };
 
-function getReceivingBaseRows(ignoreRemarks = false) {
+function buildMasterCutLookupMapForDispatch() {
+  const masterList = window.db?.getMasterInventory ? window.db.getMasterInventory() : [];
+  const map = new Map();
+  masterList.forEach(m => {
+    const code = (m.style_code || "").trim().toLowerCase();
+    const cat = (m.category || "").trim().toLowerCase();
+    if (code && cat) map.set(`${code}__${cat}`, m.cut_qty || 0);
+  });
+  return map;
+}
+
+function buildMasterLookupMapForPayment() {
+  const masterList = window.db?.getMasterInventory ? window.db.getMasterInventory() : [];
+  const map = new Map();
+  masterList.forEach(m => {
+    const code = (m.style_code || "").trim().toLowerCase();
+    const cat = (m.category || "").trim().toLowerCase();
+    if (code) {
+      if (cat) map.set(`${code}__${cat}`, m);
+      if (!map.has(code)) map.set(code, m);
+    }
+  });
+  return map;
+}
+
+function getPaymentRowDisplayValues(item, masterLookupMap, seqSr) {
+  const styleCode = item.style_code || "";
+  const working = item.working || item.category || "SHIRT";
+  const contName = item.contractor_name || "";
+  const rate = (item.rate_per_pc && Number(item.rate_per_pc) > 0) ? Number(item.rate_per_pc) : "";
+  const cutQty = item.cut_qty != null ? Number(item.cut_qty) : (Number(item.total_pcs) || 0);
+  let deductionPcs = parseInt(item.deduction_pcs != null ? item.deduction_pcs : item.deducted_pcs, 10) || 0;
+  const remarks1 = item.remarks_1 || item.remarks || "";
+  if (deductionPcs === 0 && remarks1) {
+    const m = remarks1.match(/(\d+)\s*(?:pcs)?\s*(?:deduction|kaat)/i);
+    if (m) deductionPcs = parseInt(m[1], 10) || 0;
+  }
+  const baseProd = (deductionPcs > 0 && item.base_prod_pcs != null && Number(item.base_prod_pcs) > 0)
+    ? Number(item.base_prod_pcs)
+    : ((item.prod_pcs_qty != null ? Number(item.prod_pcs_qty) : Number(item.paid_pcs || 0)) + deductionPcs);
+  const prodQty = deductionPcs > 0
+    ? Math.max(0, baseProd - deductionPcs)
+    : (item.prod_pcs_qty != null ? Number(item.prod_pcs_qty) : Number(item.paid_pcs || 0));
+  const carigarRate = (item.carigar_rate != null && Number(item.carigar_rate) > 0) ? Number(item.carigar_rate) : 0;
+  const commission = (item.commission != null && Number(item.commission) > 0) ? Number(item.commission) : 0;
+  const rateTotal = (item.rate_total != null && Number(item.rate_total) > 0)
+    ? Number(item.rate_total)
+    : ((carigarRate + commission) > 0 ? (carigarRate + commission) : 0);
+  const cleanCode = styleCode.trim().toLowerCase();
+  const cleanWork = working.trim().toLowerCase();
+  const masterItem = masterLookupMap ? (masterLookupMap.get(`${cleanCode}__${cleanWork}`) || masterLookupMap.get(cleanCode)) : null;
+  const stockBal = masterItem ? masterItem.balance_from_stock : (item.balance_from_stock != null ? item.balance_from_stock : 0);
+  const hembBal = masterItem ? masterItem.balance_from_hemb : (item.balance_from_hemb != null ? item.balance_from_hemb : 0);
+  const totalBal = masterItem ? masterItem.total_balance : (item.total_balance != null ? item.total_balance : 0);
+  return {
+    sr_no: seqSr != null ? seqSr : (item.sr_no || item.id || ""),
+    style_code: styleCode,
+    working,
+    contractor_name: contName,
+    rate_per_pc: rate,
+    cut_qty: cutQty,
+    deduction_pcs: deductionPcs,
+    prod_pcs_qty: prodQty,
+    carigar_rate: carigarRate > 0 ? carigarRate : "",
+    commission: commission > 0 ? commission : "",
+    rate_total: rateTotal > 0 ? rateTotal : "",
+    remarks: remarks1,
+    balance_from_stock: stockBal,
+    balance_from_hemb: hembBal,
+    total_balance: totalBal,
+    period: item.period || ""
+  };
+}
+
+const EXCEL_COL_NUMERIC_KEYS = new Set([
+  "sr_no", "s_no", "cut_qty", "received_qty", "balance_from_stock", "dispatch_from_hemb",
+  "balance_from_hemb", "total_balance", "dispatch_qty", "expected_qty", "qty",
+  "pcs_qty", "rate", "total_amount", "rate_per_pc", "deduction_pcs", "prod_pcs_qty",
+  "carigar_rate", "commission", "rate_total", "stylesCount", "totalPcs",
+  "totalCarigerAmount", "totalCommission", "contractorComm60", "carigerPlus60",
+  "headComm40", "advanceNet", "netPayable", "cutting_qty", "assignedPcs", "remainingPcs",
+  "amount", "cuttingQty", "pcsQty", "contractorRate", "karigarRate", "commPerPc",
+  "commissionTotalRaw", "carigerAmount", "otherRecPcs", "deductionPcs", "balancePcs"
+]);
+
+const EXCEL_REMARKS_TABLE_META = {
+  master: {
+    tableId: "table-master-inventory",
+    badgeId: "master-records-badge",
+    title: "Master Inventory",
+    remarksCol: null,
+    render: () => { if (typeof renderMasterInventory === "function") renderMasterInventory(); }
+  },
+  receiving: {
+    tableId: "table-receiving-log",
+    badgeId: "rec-records-badge",
+    btnId: "btn-rec-remarks-filter",
+    lblId: "lbl-rec-remarks-filter",
+    title: "Filter Receiving",
+    remarksCol: "remarks",
+    render: () => { if (typeof renderReceivingLog === "function") renderReceivingLog(); }
+  },
+  dispatch: {
+    tableId: "table-dispatch-log",
+    badgeId: "dis-records-badge",
+    btnId: "btn-dis-remarks-filter",
+    lblId: "lbl-dis-remarks-filter",
+    title: "Filter Dispatch",
+    remarksCol: "remarks",
+    render: () => { if (typeof renderDispatchLog === "function") renderDispatchLog(); }
+  },
+  designer: {
+    tableId: "table-designer-samples",
+    badgeId: "ds-records-badge",
+    btnId: "btn-ds-remarks-filter",
+    lblId: "lbl-ds-remarks-filter",
+    title: "Filter Designer",
+    remarksCol: "remarks",
+    render: () => { if (typeof renderDesignerSamples === "function") renderDesignerSamples(); }
+  },
+  daily: {
+    tableId: "table-final-styles",
+    badgeId: "final-records-badge",
+    btnId: "btn-daily-remarks-filter",
+    lblId: "lbl-daily-remarks-filter",
+    title: "Filter Daily Sheet",
+    remarksCol: "time_remarks",
+    render: () => { if (typeof renderFinalStyleSheet === "function") renderFinalStyleSheet(); }
+  },
+  distribution: {
+    tableId: "table-work-distribution",
+    badgeId: "work-dist-records-badge",
+    title: "Filter Work Distribution",
+    remarksCol: null,
+    render: () => { if (typeof renderWorkDistribution === "function") renderWorkDistribution(); }
+  },
+  pending: {
+    tableId: "table-pending-styles",
+    badgeId: "ps-records-badge",
+    btnId: "btn-ps-remarks-filter",
+    lblId: "lbl-ps-remarks-filter",
+    title: "Filter Pending Styles",
+    remarksCol: "remarks",
+    render: () => { if (typeof renderPendingStylesView === "function") renderPendingStylesView(); }
+  },
+  payment: {
+    tableId: "table-rate-approval",
+    badgeId: "payment-records-badge",
+    btnId: "btn-payment-remarks-filter",
+    lblId: "lbl-payment-remarks-filter",
+    title: "Filter Payment Sheet",
+    remarksCol: "remarks",
+    render: () => { if (typeof renderPaymentSheet === "function") renderPaymentSheet(); }
+  },
+  wages: {
+    tableId: "table-contractor-wages",
+    badgeId: null,
+    btnId: "btn-wages-remarks-filter",
+    lblId: "lbl-wages-remarks-filter",
+    title: "Filter Wages & Split",
+    remarksCol: "remarks",
+    render: () => { if (typeof renderContractorWagesView === "function") renderContractorWagesView(); }
+  },
+  trash: {
+    tableId: "table-trash-items",
+    badgeId: "trash-kpi-count-badge",
+    title: "Filter Trash",
+    remarksCol: null,
+    render: () => { if (typeof renderTrashView === "function") renderTrashView(); }
+  }
+};
+
+function getExcelColKeysForTable(tableKey) {
+  if (tableKey === "master") {
+    return ["sr_no", "style_code", "category", "cut_qty", "received_qty", "balance_from_stock", "date_receive", "challan_rec", "dispatch_from_hemb", "balance_from_hemb", "total_balance", "date_dispatch", "challan_dis", "contractor_name"];
+  }
+  if (tableKey === "receiving") {
+    return ["sr_no", "date_receive", "challan_rec", "style_code", "category", "contractor_name", "cut_qty", "received_qty", "remarks"];
+  }
+  if (tableKey === "dispatch") {
+    return ["sr_no", "date_dispatch", "challan_dis", "style_code", "category", "contractor_name", "cut_qty", "dispatch_qty", "remarks"];
+  }
+  if (tableKey === "designer") {
+    return ["sr_no", "entry_date", "challan_no", "style_code", "item_type", "qty", "stock_status", "remarks"];
+  }
+  if (tableKey === "daily") {
+    return ["s_no", "style_code", "category", "contractor_name", "cut_qty", "received_qty", "balance_from_stock", "dispatch_from_hemb", "balance_from_hemb", "time_remarks"];
+  }
+  if (tableKey === "distribution") {
+    return ["sr_no", "style_code", "item", "contractor_name", "pcs_qty", "rate", "floor", "total_amount", "dist_date"];
+  }
+  if (tableKey === "pending") {
+    return ["sr_no", "stage", "style_code", "category", "contractor_name", "ref_date", "expected_qty", "received_qty", "dispatch_qty", "remarks"];
+  }
+  if (tableKey === "payment") {
+    return ["sr_no", "style_code", "working", "contractor_name", "rate_per_pc", "cut_qty", "deduction_pcs", "prod_pcs_qty", "carigar_rate", "commission", "rate_total", "remarks", "balance_from_stock", "balance_from_hemb", "total_balance", "period"];
+  }
+  if (tableKey === "trash") {
+    return ["entity_type", "title", "subtitle", "deleted_at", "deleted_by"];
+  }
+  if (tableKey === "wages") {
+    const sub = typeof _wagesActiveSubTab === "string" ? _wagesActiveSubTab : "all";
+    if (sub === "all") {
+      return ["sr_no", "contractor_name", "stylesCount", "totalPcs", "totalCarigerAmount", "totalCommission", "commPct", "contractorComm60", "carigerPlus60", "headComm40", "advanceNet", "netPayable"];
+    }
+    if (sub === "joint") {
+      return ["sr_no", "style_code", "category", "raw_contractor", "cutting_qty", "prod_pcs_qty", "assignedPcs", "remainingPcs", "status"];
+    }
+    if (sub === "advances") {
+      return ["sr_no", "entry_date", "contractor_name", "entry_type", "amount", "remarks"];
+    }
+    return ["sr_no", "style_code", "category", "cuttingQty", "pcsQty", "contractorRate", "karigarRate", "commPerPc", "commissionTotalRaw", "carigerAmount", "otherRecPcs", "deductionPcs", "balancePcs", "remarks"];
+  }
+  return [];
+}
+
+function getExcelColCellValue(tableKey, colKey, item, ctx = null) {
+  if (!item) return "";
+  if (tableKey === "master") {
+    if (colKey === "contractor_name") return resolveLogContractor(item) || "-";
+    return item[colKey] ?? "";
+  }
+  if (tableKey === "receiving") {
+    if (colKey === "sr_no") return item.sr_no || item.id || "";
+    if (colKey === "contractor_name") {
+      const explicitCont = (item.contractor_name || "").trim();
+      if (explicitCont && explicitCont !== "-") return explicitCont;
+      return resolveLogContractor(item) || "-";
+    }
+    return item[colKey] ?? "";
+  }
+  if (tableKey === "dispatch") {
+    if (colKey === "sr_no") return item.sr_no || item.id || "";
+    if (colKey === "contractor_name") return resolveLogContractor(item) || "-";
+    if (colKey === "cut_qty") {
+      if (item.cut_qty != null && item.cut_qty !== "") return Number(item.cut_qty);
+      const map = (ctx && ctx.dispatchMasterMap) ? ctx.dispatchMasterMap : buildMasterCutLookupMapForDispatch();
+      const k = `${String(item.style_code || "").trim().toLowerCase()}__${String(item.category || "").trim().toLowerCase()}`;
+      return map.has(k) ? Number(map.get(k)) || 0 : 0;
+    }
+    return item[colKey] ?? "";
+  }
+  if (tableKey === "designer") {
+    if (colKey === "sr_no") return item.sr_no || item.id || "";
+    if (colKey === "qty") return parseInt(item.qty, 10) || 1;
+    if (colKey === "stock_status") return item.moved_to_stock ? "Moved to Stock" : "Pending Move";
+    return item[colKey] ?? "";
+  }
+  if (tableKey === "daily") {
+    if (colKey === "contractor_name") return resolveLogContractor(item) || "-";
+    return item[colKey] ?? "";
+  }
+  if (tableKey === "distribution") {
+    if (colKey === "total_amount") {
+      const qty = parseInt(item.pcs_qty, 10) || 0;
+      const rate = parseFloat(item.rate) || 0;
+      return (item.total_amount != null && !isNaN(Number(item.total_amount))) ? Number(item.total_amount) : (qty * rate);
+    }
+    if (colKey === "dist_date") return item.dist_date || item.period || item.date || "";
+    return item[colKey] ?? "";
+  }
+  if (tableKey === "pending") {
+    if (colKey === "sr_no") return (ctx && ctx.seqSr != null) ? ctx.seqSr : (item.sr_no || item.id || "");
+    if (colKey === "stage") {
+      const labels = { not_received: "Not Received Yet", no_challan: "0 Stock Challan", dispatched_ready: "Challan Sent", resolved: "Resolved", manual_hold: "Manual Pending" };
+      return labels[item.stage] || item.stage || "Pending";
+    }
+    if (colKey === "ref_date") return item.ref_date || "";
+    return item[colKey] ?? "";
+  }
+  if (tableKey === "payment") {
+    const vals = item._payDisp || getPaymentRowDisplayValues(item, ctx?.masterLookupMap, item._seqSr);
+    return vals[colKey] ?? "";
+  }
+  if (tableKey === "trash") {
+    if (colKey === "deleted_at") return item.deleted_at ? new Date(item.deleted_at).toLocaleDateString("en-GB") : "";
+    return item[colKey] ?? "";
+  }
+  if (tableKey === "wages") {
+    const sub = typeof _wagesActiveSubTab === "string" ? _wagesActiveSubTab : "all";
+    if (sub === "all") {
+      if (colKey === "sr_no") return item._seqSr ?? "";
+      if (colKey === "commPct") return item.isMixedPct ? "Mixed" : `${item.contPct}/${item.headPct}%`;
+      if (colKey === "advanceNet") return (item.advanceReturned || 0) - (item.advanceGiven || 0) - (item.extraDeduction || 0);
+      return item[colKey] ?? "";
+    }
+    if (sub === "joint") {
+      if (colKey === "sr_no") return item._seqSr ?? "";
+      if (colKey === "status") {
+        return item.splitsCount === 0 ? "Pending Split" : (item.remainingPcs === 0 ? "Split Complete" : "Partial Split");
+      }
+      return item[colKey] ?? "";
+    }
+    if (sub === "advances") {
+      if (colKey === "sr_no") return item._seqSr ?? "";
+      if (colKey === "entry_type") {
+        return item.entry_type === "return" ? "Return to Head" : (item.entry_type === "deduction" ? "Extra Deduction" : "Advance Given");
+      }
+      if (colKey === "remarks") return item.notes || "";
+      return item[colKey] ?? "";
+    }
+    if (colKey === "sr_no") return item._seqSr ?? "";
+    if (colKey === "remarks") return item.remarks || "";
+    const m = item._metrics || (ctx?.splitRowsPeriod && window.db?.computeContractorPayRowMetrics
+      ? window.db.computeContractorPayRowMetrics(item, ctx.splitRowsPeriod)
+      : {});
+    if (colKey === "commPerPc") return Number((Number(m.commPerPc) || 0).toFixed(2));
+    if (colKey === "commissionTotalRaw") return Math.round(Number(m.commissionTotalRaw) || 0);
+    if (colKey === "carigerAmount") return Math.round(Number(m.carigerAmount) || 0);
+    return m[colKey] ?? "";
+  }
+  return item[colKey] ?? "";
+}
+
+function formatExcelColKeyAndLabel(rawVal, colKey) {
+  if (rawVal === null || rawVal === undefined) {
+    return { key: EXCEL_REMARKS_BLANK_KEY, label: "(Blanks)", isBlank: true };
+  }
+  const clean = String(rawVal).trim();
+  if (!clean) {
+    return { key: EXCEL_REMARKS_BLANK_KEY, label: "(Blanks)", isBlank: true };
+  }
+  if (EXCEL_COL_NUMERIC_KEYS.has(colKey)) {
+    const numStr = clean.replace(/[,\s]/g, "").replace(/^Rs\.?\s*/i, "");
+    const num = Number(numStr);
+    if (!isNaN(num) && isFinite(num)) {
+      return { key: `num:${num}`, label: num.toLocaleString(), numVal: num, isBlank: false };
+    }
+  }
+  return { key: clean.toLowerCase(), label: clean, isBlank: false };
+}
+
+function normalizeExcelRemarkKey(val) {
+  const clean = String(val ?? "").trim();
+  return clean ? clean.toLowerCase() : EXCEL_REMARKS_BLANK_KEY;
+}
+
+function isAnyExcelColFilterActive(tableKey) {
+  const m = excelColFilterState[tableKey];
+  return Boolean(m && m.size > 0);
+}
+
+function getActiveExcelColFilterCount(tableKey) {
+  const m = excelColFilterState[tableKey];
+  return m ? m.size : 0;
+}
+
+function matchesExcelColFilter(tableKey, colKey, rawVal) {
+  const m = excelColFilterState[tableKey];
+  if (!m || !m.has(colKey)) return true;
+  const { key } = formatExcelColKeyAndLabel(rawVal, colKey);
+  return m.get(colKey).has(key);
+}
+
+function matchesAllExcelColFilters(tableKey, item, ignoreColKey = null, ctx = null) {
+  const m = excelColFilterState[tableKey];
+  if (!m || m.size === 0) return true;
+  for (const [cKey, allowedSet] of m.entries()) {
+    if (ignoreColKey && cKey === ignoreColKey) continue;
+    const rawVal = getExcelColCellValue(tableKey, cKey, item, ctx);
+    const { key } = formatExcelColKeyAndLabel(rawVal, cKey);
+    if (!allowedSet.has(key)) return false;
+  }
+  return true;
+}
+
+function isExcelRemarksFilterActive(tableKey) {
+  const remCol = EXCEL_REMARKS_TABLE_META[tableKey]?.remarksCol;
+  if (!remCol) return false;
+  const m = excelColFilterState[tableKey];
+  return Boolean(m && m.has(remCol));
+}
+
+function matchesExcelRemarksFilter(tableKey, rawVal) {
+  const remCol = EXCEL_REMARKS_TABLE_META[tableKey]?.remarksCol;
+  if (!remCol) return true;
+  return matchesExcelColFilter(tableKey, remCol, rawVal);
+}
+
+function getReceivingBaseRows(ignoreColKey = null) {
   const searchQuery = (document.getElementById("rec-search-input")?.value || "").trim();
   const selectedCat = document.getElementById("filter-rec-category")?.value || "";
   const selectedCont = document.getElementById("filter-rec-contractor")?.value || "";
@@ -3584,18 +3994,19 @@ function getReceivingBaseRows(ignoreRemarks = false) {
       (item.contractor_name || "").toLowerCase() === selectedCont.toLowerCase() ||
       resolvedCont.toLowerCase() === selectedCont.toLowerCase();
     const datePassed = matchesLogDateFilter(item.date_receive, dateFromVal, dateToVal);
-    const remPassed = ignoreRemarks || matchesExcelRemarksFilter("receiving", item.remarks || "");
-    return queryPassed && catPassed && contPassed && datePassed && remPassed;
+    const colPassed = matchesAllExcelColFilters("receiving", item, ignoreColKey);
+    return queryPassed && catPassed && contPassed && datePassed && colPassed;
   });
 }
 
-function getDispatchBaseRows(ignoreRemarks = false) {
+function getDispatchBaseRows(ignoreColKey = null) {
   const searchQuery = (document.getElementById("dis-search-input")?.value || "").trim();
   const selectedCat = document.getElementById("filter-dis-category")?.value || "";
   const selectedCont = document.getElementById("filter-dis-contractor")?.value || "";
   const dateFromVal = document.getElementById("filter-dis-date-from")?.value || "";
   const dateToVal = document.getElementById("filter-dis-date-to")?.value || "";
   const list = (window.db && window.db.getDispatchLogs) ? window.db.getDispatchLogs() : [];
+  const ctx = { dispatchMasterMap: buildMasterCutLookupMapForDispatch() };
 
   return list.filter(item => {
     const resolvedCont = resolveLogContractor(item);
@@ -3613,102 +4024,118 @@ function getDispatchBaseRows(ignoreRemarks = false) {
       (item.contractor_name || "").toLowerCase() === selectedCont.toLowerCase() ||
       resolvedCont.toLowerCase() === selectedCont.toLowerCase();
     const datePassed = matchesLogDateFilter(item.date_dispatch, dateFromVal, dateToVal);
-    const remPassed = ignoreRemarks || matchesExcelRemarksFilter("dispatch", item.remarks || "");
-    return queryPassed && catPassed && contPassed && datePassed && remPassed;
+    const colPassed = matchesAllExcelColFilters("dispatch", item, ignoreColKey, ctx);
+    return queryPassed && catPassed && contPassed && datePassed && colPassed;
   });
 }
 
-function getWagesBaseRowsForActiveTab(ignoreRemarks = false) {
+function getDistributionBaseRows(ignoreColKey = null) {
+  const activePeriod = typeof getActiveDistributionPeriod === "function" ? getActiveDistributionPeriod() : "all";
+  const allEntries = window.db?.getWorkDistribution ? window.db.getWorkDistribution() : [];
+  const periodEntries = (activePeriod && activePeriod !== "all")
+    ? allEntries.filter(e => {
+      const actRaw = activePeriod.trim().toLowerCase();
+      const actFormatted = formatDistDate(activePeriod).toLowerCase();
+      const rawPeriod = normalizePeriodDate(e.period || "").toLowerCase();
+      if (rawPeriod) return rawPeriod === actRaw || formatDistDate(e.period).toLowerCase() === actFormatted;
+      const rawDistDate = normalizePeriodDate(e.dist_date || e.date || "").toLowerCase();
+      return rawDistDate === actRaw || formatDistDate(rawDistDate).toLowerCase() === actFormatted;
+    })
+    : allEntries;
+  const query = (document.getElementById("search-dist-input")?.value || "").trim();
+  const contFilterVal = (document.getElementById("filter-dist-contractor")?.value || activeDistContractorFilter || "").toLowerCase().trim();
+  const floorFilterVal = (document.getElementById("filter-dist-floor")?.value || "").toLowerCase().trim();
+  const itemFilterVal = (document.getElementById("filter-dist-item")?.value || "").toLowerCase().trim();
+  const sourceEntries = query ? allEntries : periodEntries;
+
+  return sourceEntries.filter(item => {
+    const qMatch = matchesMultiStyleSearch(query, [
+      item.style_code, item.contractor_name, item.item, item.floor, item.period, item.dist_date, item.remarks
+    ]);
+    let cMatch = true;
+    if (contFilterVal) {
+      cMatch = contFilterVal === "joint"
+        ? (item.contractor_name || "").includes("/")
+        : (item.contractor_name || "").toLowerCase().includes(contFilterVal);
+    }
+    const fMatch = !floorFilterVal || (item.floor || "").toLowerCase() === floorFilterVal;
+    const iMatch = !itemFilterVal || (item.item || "").toLowerCase() === itemFilterVal;
+    const colOk = matchesAllExcelColFilters("distribution", item, ignoreColKey);
+    return qMatch && cMatch && fMatch && iMatch && colOk;
+  });
+}
+
+function getWagesBaseRowsForActiveTab(ignoreColKey = null) {
   const period = (typeof getActiveWagesPeriod === "function" ? getActiveWagesPeriod() : "") || "";
   const searchQuery = (document.getElementById("wages-search-input")?.value || "").trim();
   const subTab = typeof _wagesActiveSubTab === "string" ? _wagesActiveSubTab : "all";
 
+  if (subTab === "all") {
+    const rows = (window.db?.getAllContractorsWagesSummary ? window.db.getAllContractorsWagesSummary(period) : [])
+      .filter(r => matchesMultiStyleSearch(searchQuery, [r.contractor_name], { hasStyleCode: false }))
+      .map((r, idx) => ({ ...r, _seqSr: idx + 1 }))
+      .filter(r => matchesAllExcelColFilters("wages", r, ignoreColKey));
+    return { rows, ctx: {} };
+  }
+  if (subTab === "joint") {
+    const rows = (typeof getJointPaymentEntriesForPeriod === "function" ? getJointPaymentEntriesForPeriod(period) : [])
+      .filter(j => matchesMultiStyleSearch(searchQuery, [j.style_code, j.raw_contractor, j.category]))
+      .map((j, idx) => ({ ...j, _seqSr: idx + 1 }))
+      .filter(j => matchesAllExcelColFilters("wages", j, ignoreColKey));
+    return { rows, ctx: {} };
+  }
   if (subTab === "advances") {
-    const advs = window.db?.getContractorAdvances ? window.db.getContractorAdvances(period) : [];
-    const rows = advs.filter(a => {
-      const qOk = matchesMultiStyleSearch(searchQuery, [a.contractor_name, a.notes, a.entry_date], { hasStyleCode: false });
-      const rOk = ignoreRemarks || matchesExcelRemarksFilter("wages", a.notes || "");
-      return qOk && rOk;
-    });
-    return { rows, getVal: (r) => r.notes || "" };
+    const rows = (window.db?.getContractorAdvances ? window.db.getContractorAdvances(period) : [])
+      .filter(a => matchesMultiStyleSearch(searchQuery, [a.contractor_name, a.notes, a.entry_date], { hasStyleCode: false }))
+      .map((a, idx) => ({ ...a, _seqSr: idx + 1 }))
+      .filter(a => matchesAllExcelColFilters("wages", a, ignoreColKey));
+    return { rows, ctx: {} };
   }
-
-  if (subTab.startsWith("contractor:")) {
-    const activeContName = subTab.slice("contractor:".length);
-    const splits = window.db?.getContractorPaySplits ? window.db.getContractorPaySplits(period, activeContName) : [];
-    const rows = splits.filter(r => {
-      const qOk = matchesMultiStyleSearch(searchQuery, [r.style_code, r.category, r.remarks, r.contractor_name]);
-      const rOk = ignoreRemarks || matchesExcelRemarksFilter("wages", r.remarks || "");
-      return qOk && rOk;
-    });
-    return { rows, getVal: (r) => r.remarks || "" };
-  }
-
-  return { rows: [], getVal: () => "" };
+  const activeContName = subTab.slice("contractor:".length);
+  const splitRowsPeriod = window.db?.getContractorPaySplits ? window.db.getContractorPaySplits(period, "all") : [];
+  const splits = window.db?.getContractorPaySplits ? window.db.getContractorPaySplits(period, activeContName) : [];
+  const ctx = { splitRowsPeriod };
+  const rows = splits
+    .filter(r => matchesMultiStyleSearch(searchQuery, [r.style_code, r.category, r.remarks, r.contractor_name]))
+    .map((r, idx) => ({
+      ...r,
+      _seqSr: idx + 1,
+      _metrics: window.db?.computeContractorPayRowMetrics ? window.db.computeContractorPayRowMetrics(r, splitRowsPeriod) : {}
+    }))
+    .filter(r => matchesAllExcelColFilters("wages", r, ignoreColKey, ctx));
+  return { rows, ctx };
 }
 
-const EXCEL_REMARKS_TABLE_META = {
-  receiving: {
-    btnId: "btn-rec-remarks-filter",
-    lblId: "lbl-rec-remarks-filter",
-    title: "Filter Receiving Remarks",
-    render: () => { if (typeof renderReceivingLog === "function") renderReceivingLog(); }
-  },
-  dispatch: {
-    btnId: "btn-dis-remarks-filter",
-    lblId: "lbl-dis-remarks-filter",
-    title: "Filter Dispatch Remarks",
-    render: () => { if (typeof renderDispatchLog === "function") renderDispatchLog(); }
-  },
-  designer: {
-    btnId: "btn-ds-remarks-filter",
-    lblId: "lbl-ds-remarks-filter",
-    title: "Filter Designer Remarks",
-    render: () => { if (typeof renderDesignerSamples === "function") renderDesignerSamples(); }
-  },
-  daily: {
-    btnId: "btn-daily-remarks-filter",
-    lblId: "lbl-daily-remarks-filter",
-    title: "Filter Daily Sheet Remarks",
-    render: () => { if (typeof renderFinalStyleSheet === "function") renderFinalStyleSheet(); }
-  },
-  pending: {
-    btnId: "btn-ps-remarks-filter",
-    lblId: "lbl-ps-remarks-filter",
-    title: "Filter Pending Remarks",
-    render: () => { if (typeof renderPendingStylesView === "function") renderPendingStylesView(); }
-  },
-  payment: {
-    btnId: "btn-payment-remarks-filter",
-    lblId: "lbl-payment-remarks-filter",
-    title: "Filter Payment Remarks",
-    render: () => { if (typeof renderPaymentSheet === "function") renderPaymentSheet(); }
-  },
-  wages: {
-    btnId: "btn-wages-remarks-filter",
-    lblId: "lbl-wages-remarks-filter",
-    title: "Filter Wages Remarks",
-    render: () => { if (typeof renderContractorWagesView === "function") renderContractorWagesView(); }
-  }
-};
-
-function normalizeExcelRemarkKey(val) {
-  const clean = String(val ?? "").trim();
-  return clean ? clean.toLowerCase() : EXCEL_REMARKS_BLANK_KEY;
+function getTrashBaseRows(ignoreColKey = null) {
+  const allTrash = (window.db && typeof window.db.getTrashItems === "function") ? window.db.getTrashItems() : [];
+  const query = (document.getElementById("trash-search-input")?.value || document.getElementById("input-trash-search")?.value || "").toLowerCase().trim();
+  const modFilter = document.getElementById("filter-trash-type")?.value || document.getElementById("filter-trash-module")?.value || "all";
+  return allTrash.filter(item => {
+    if (modFilter && modFilter !== "all") {
+      if (modFilter === "period") {
+        if (item.entity_type !== "period" && item.entity_type !== "distribution_period") return false;
+      } else if (item.entity_type !== modFilter) {
+        return false;
+      }
+    }
+    if (query) {
+      const d = item.data || item.item_data || {};
+      const ok = (item.title || "").toLowerCase().includes(query) ||
+        (item.subtitle || "").toLowerCase().includes(query) ||
+        (item.deleted_by || "").toLowerCase().includes(query) ||
+        (item.entity_type || "").toLowerCase().includes(query) ||
+        (d.style_code || "").toLowerCase().includes(query) ||
+        (d.contractor_name || "").toLowerCase().includes(query) ||
+        (d.challan_rec || "").toLowerCase().includes(query) ||
+        (d.challan_dis || "").toLowerCase().includes(query) ||
+        (d.challan_no || "").toLowerCase().includes(query);
+      if (!ok) return false;
+    }
+    return matchesAllExcelColFilters("trash", item, ignoreColKey);
+  });
 }
 
-function isExcelRemarksFilterActive(tableKey) {
-  const st = excelRemarksFilterState[tableKey];
-  return Boolean(st && st.active);
-}
-
-function matchesExcelRemarksFilter(tableKey, rawVal) {
-  const st = excelRemarksFilterState[tableKey];
-  if (!st || !st.active) return true;
-  return st.selected.has(normalizeExcelRemarkKey(rawVal));
-}
-
-function getPaymentSheetBaseRows(ignoreRemarks = false) {
+function getPaymentSheetBaseRows(ignoreColKey = null) {
   const query = (document.getElementById("payment-search-input")?.value || "").trim();
   const channelFilter = document.getElementById("filter-payment-channel")?.value || "";
   const statusFilter = document.getElementById("filter-payment-status")?.value || "";
@@ -3720,149 +4147,273 @@ function getPaymentSheetBaseRows(ignoreRemarks = false) {
     ? list.filter(item => doesPaymentPeriodMatch(item.period, periodFilter))
     : list;
 
-  const sourceItems = query ? list : targetPeriodItems;
+  const sourceItems = (query ? list : targetPeriodItems).slice().sort((a, b) =>
+    ((parseInt(a.sr_no, 10) || parseInt(a.id, 10) || 0) - (parseInt(b.sr_no, 10) || parseInt(b.id, 10) || 0)) ||
+    ((parseInt(a.id, 10) || 0) - (parseInt(b.id, 10) || 0))
+  );
 
-  return sourceItems.filter(item => {
-    const qMatch = matchesMultiStyleSearch(query, [
-      item.style_code,
-      item.contractor_name,
-      item.working || item.category,
-      item.remarks_1 || item.remarks,
-      item.remarks_2 || item.status_remarks,
-      item.target_floor,
-      item.period
-    ]);
-    const cMatch = !channelFilter || item.payment_channel === channelFilter;
-    let sMatch = true;
-    const rem2 = (item.remarks_2 || item.status_remarks || item.status || "").toLowerCase();
-    const totBal = item.total_balance != null ? item.total_balance : 0;
-    if (statusFilter === "close") sMatch = rem2.includes("close") || totBal === 0;
-    else if (statusFilter === "deduction") sMatch = rem2.includes("deduction");
-    else if (statusFilter === "balance") sMatch = totBal > 0;
-    const contMatch = !contractorFilter || (item.contractor_name || "").toLowerCase() === contractorFilter;
-    const remMatch = ignoreRemarks || matchesExcelRemarksFilter("payment", item.remarks_1 || item.remarks || "");
-    return qMatch && cMatch && sMatch && contMatch && remMatch;
-  });
+  const masterLookupMap = buildMasterLookupMapForPayment();
+  const ctx = { masterLookupMap };
+
+  return sourceItems
+    .map((item, idx) => ({ ...item, _seqSr: idx + 1, _payDisp: getPaymentRowDisplayValues(item, masterLookupMap, idx + 1) }))
+    .filter(item => {
+      const qMatch = matchesMultiStyleSearch(query, [
+        item.style_code,
+        item.contractor_name,
+        item.working || item.category,
+        item.remarks_1 || item.remarks,
+        item.remarks_2 || item.status_remarks,
+        item.target_floor,
+        item.period
+      ]);
+      const cMatch = !channelFilter || item.payment_channel === channelFilter;
+      let sMatch = true;
+      const rem2 = (item.remarks_2 || item.status_remarks || item.status || "").toLowerCase();
+      const totBal = item.total_balance != null ? item.total_balance : 0;
+      if (statusFilter === "close") sMatch = rem2.includes("close") || totBal === 0;
+      else if (statusFilter === "deduction") sMatch = rem2.includes("deduction");
+      else if (statusFilter === "balance") sMatch = totBal > 0;
+      const contMatch = !contractorFilter || (item.contractor_name || "").toLowerCase() === contractorFilter;
+      const colMatch = matchesAllExcelColFilters("payment", item, ignoreColKey, ctx);
+      return qMatch && cMatch && sMatch && contMatch && colMatch;
+    });
 }
 
-function buildExcelRemarksOptions(tableKey) {
+function buildExcelColFilterOptions(tableKey, colKey) {
   let rows = [];
-  let getVal = () => "";
-  if (tableKey === "receiving") {
-    rows = getReceivingBaseRows(true);
-    getVal = (r) => r.remarks || "";
+  let ctx = null;
+  if (tableKey === "master") {
+    rows = getFilteredMasterInventory({ skipColFilters: true }).filter(item => matchesAllExcelColFilters("master", item, colKey));
+  } else if (tableKey === "receiving") {
+    rows = getReceivingBaseRows(colKey);
   } else if (tableKey === "dispatch") {
-    rows = getDispatchBaseRows(true);
-    getVal = (r) => r.remarks || "";
+    ctx = { dispatchMasterMap: buildMasterCutLookupMapForDispatch() };
+    rows = getDispatchBaseRows(colKey);
   } else if (tableKey === "designer") {
-    rows = getFilteredDesignerSamples(undefined, { ignoreRemarks: true }).list;
-    getVal = (r) => r.remarks || "";
+    rows = getFilteredDesignerSamples(undefined, { skipColFilters: true }).list.filter(item => matchesAllExcelColFilters("designer", item, colKey));
   } else if (tableKey === "daily") {
-    rows = getFilteredDailyStyles(undefined, { ignoreRemarks: true }).list;
-    getVal = (r) => r.time_remarks || "";
+    rows = getFilteredDailyStyles(undefined, { skipColFilters: true }).list.filter(item => matchesAllExcelColFilters("daily", item, colKey));
+  } else if (tableKey === "distribution") {
+    rows = getDistributionBaseRows(colKey);
   } else if (tableKey === "pending") {
-    rows = getFilteredPendingStyles(undefined, { ignoreRemarks: true }).list;
-    getVal = (r) => r.remarks || "";
+    rows = getFilteredPendingStyles(undefined, { skipColFilters: true }).list
+      .map((item, idx) => ({ ...item, _seqSr: idx + 1 }))
+      .filter(item => matchesAllExcelColFilters("pending", item, colKey, { seqSr: item._seqSr }));
   } else if (tableKey === "payment") {
-    rows = getPaymentSheetBaseRows(true);
-    getVal = (r) => r.remarks_1 || r.remarks || "";
+    rows = getPaymentSheetBaseRows(colKey);
   } else if (tableKey === "wages") {
-    const res = getWagesBaseRowsForActiveTab(true);
+    const res = getWagesBaseRowsForActiveTab(colKey);
     rows = res.rows;
-    getVal = res.getVal;
+    ctx = res.ctx;
+  } else if (tableKey === "trash") {
+    rows = getTrashBaseRows(colKey);
   }
 
   const map = new Map();
   let blankCount = 0;
 
-  rows.forEach(row => {
-    const raw = String(getVal(row) ?? "").trim();
-    if (!raw) {
+  rows.forEach((row, idx) => {
+    const rowCtx = tableKey === "pending" ? { seqSr: row._seqSr ?? (idx + 1) } : ctx;
+    const raw = getExcelColCellValue(tableKey, colKey, row, rowCtx);
+    const parsed = formatExcelColKeyAndLabel(raw, colKey);
+    if (parsed.isBlank) {
       blankCount += 1;
       return;
     }
-    const key = raw.toLowerCase();
-    let entry = map.get(key);
+    let entry = map.get(parsed.key);
     if (!entry) {
-      entry = { key, count: 0, labelCounts: new Map(), label: raw, isBlank: false };
-      map.set(key, entry);
+      entry = { key: parsed.key, count: 0, labelCounts: new Map(), label: parsed.label, numVal: parsed.numVal, isBlank: false };
+      map.set(parsed.key, entry);
     }
     entry.count += 1;
-    const prevLblCount = entry.labelCounts.get(raw) || 0;
+    const prevLblCount = entry.labelCounts.get(parsed.label) || 0;
     const nextLblCount = prevLblCount + 1;
-    entry.labelCounts.set(raw, nextLblCount);
+    entry.labelCounts.set(parsed.label, nextLblCount);
     if (nextLblCount > (entry.labelCounts.get(entry.label) || 0)) {
-      entry.label = raw;
+      entry.label = parsed.label;
     }
   });
 
-  const options = Array.from(map.values())
-    .map(({ key, label, count }) => ({ key, label, count, isBlank: false }))
-    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" }));
+  const values = Array.from(map.values()).map(({ key, label, count, numVal }) => ({ key, label, count, numVal, isBlank: false }));
+  const allNumeric = values.length > 0 && values.every(v => typeof v.numVal === "number" && !isNaN(v.numVal));
+  values.sort((a, b) => allNumeric
+    ? (a.numVal - b.numVal)
+    : a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" })
+  );
 
   if (blankCount > 0) {
-    options.push({
-      key: EXCEL_REMARKS_BLANK_KEY,
-      label: "(Blanks)",
-      count: blankCount,
-      isBlank: true
-    });
+    values.push({ key: EXCEL_REMARKS_BLANK_KEY, label: "(Blanks)", count: blankCount, isBlank: true });
   }
-  return options;
+  return values;
 }
 
-function getExcelRemarksSummaryText(tableKey) {
-  const st = excelRemarksFilterState[tableKey];
-  if (!st || !st.active) return "";
-  const allOptions = buildExcelRemarksOptions(tableKey);
+function buildExcelRemarksOptions(tableKey) {
+  const remCol = EXCEL_REMARKS_TABLE_META[tableKey]?.remarksCol;
+  if (!remCol) return [];
+  return buildExcelColFilterOptions(tableKey, remCol);
+}
+
+function getExcelColSummaryText(tableKey, colKey) {
+  const allowed = excelColFilterState[tableKey]?.get(colKey);
+  if (!allowed) return "";
+  const allOptions = buildExcelColFilterOptions(tableKey, colKey);
   const labelMap = new Map(allOptions.map(o => [o.key, o.label]));
-  const labels = Array.from(st.selected).map(k =>
-    labelMap.get(k) || (k === EXCEL_REMARKS_BLANK_KEY ? "(Blanks)" : k)
+  const labels = Array.from(allowed).map(k =>
+    labelMap.get(k) || (k === EXCEL_REMARKS_BLANK_KEY ? "(Blanks)" : k.replace(/^num:/, ""))
   );
   if (labels.length === 1) return labels[0];
   return `${labels.length} selected`;
 }
 
-function updateExcelRemarksFilterButtons() {
-  Object.entries(EXCEL_REMARKS_TABLE_META).forEach(([key, meta]) => {
-    const st = excelRemarksFilterState[key];
-    const active = Boolean(st && st.active);
-    const btn = document.getElementById(meta.btnId);
-    const lbl = document.getElementById(meta.lblId);
+function getExcelRemarksSummaryText(tableKey) {
+  const remCol = EXCEL_REMARKS_TABLE_META[tableKey]?.remarksCol;
+  if (!remCol) return "";
+  return getExcelColSummaryText(tableKey, remCol);
+}
 
-    let fullTooltip = "Remarks filter (Excel style) — wahi values show hongi jo Remarks me type ki gayi hain";
-    let displayLabel = "All Remarks";
+function enhanceTableHeaderWithExcelColFilters(tableKey) {
+  const meta = EXCEL_REMARKS_TABLE_META[tableKey];
+  if (!meta || !meta.tableId) return;
+  const tableEl = document.getElementById(meta.tableId);
+  if (!tableEl) return;
+  const headerRow = tableEl.querySelector("thead tr:last-child");
+  if (!headerRow) return;
 
-    if (active) {
-      const options = buildExcelRemarksOptions(key);
-      const labelMap = new Map(options.map(o => [o.key, o.label]));
-      const chosenLabels = Array.from(st.selected).map(k =>
-        labelMap.get(k) || (k === EXCEL_REMARKS_BLANK_KEY ? "(Blanks)" : k)
-      );
-      displayLabel = chosenLabels.length === 1 ? chosenLabels[0] : `Remarks (${chosenLabels.length})`;
-      fullTooltip = `Filtered Remarks: ${chosenLabels.join(", ")}`;
+  const colKeys = getExcelColKeysForTable(tableKey);
+  const ths = Array.from(headerRow.querySelectorAll("th"));
+  let colIdx = 0;
+
+  ths.forEach(th => {
+    const rawText = (th.textContent || "").replace(/[▾▼]/g, "").trim().toUpperCase();
+    if (!rawText || rawText === "ACTION" || rawText === "ACTIONS" || rawText === "PHOTO" || rawText === "OPEN SHEET") {
+      return;
+    }
+    const colKey = colKeys[colIdx++];
+    if (!colKey) return;
+
+    const existingBtn = th.querySelector(".th-excel-filter-btn");
+    if (existingBtn) {
+      existingBtn.setAttribute("data-col-filter-table", tableKey);
+      existingBtn.setAttribute("data-col-filter-key", colKey);
+      existingBtn.removeAttribute("data-remarks-filter-table");
+      existingBtn.setAttribute("title", `Filter ${rawText} (Excel-style)`);
+      existingBtn.setAttribute("aria-label", `Filter ${rawText}`);
+      th.dataset.excelColEnhanced = "1";
+      return;
     }
 
-    if (lbl) lbl.textContent = displayLabel;
-    if (btn) {
-      btn.classList.toggle("has-multi-active", active);
-      btn.title = fullTooltip;
+    if (th.dataset.excelColEnhanced === "1") return;
+    th.dataset.excelColEnhanced = "1";
+    const origHtml = th.innerHTML.trim();
+    th.innerHTML = `<span class="th-filter-wrap"><span>${origHtml}</span><button type="button" class="th-excel-filter-btn" data-col-filter-table="${tableKey}" data-col-filter-key="${colKey}" title="Filter ${escapeHtml(rawText)} (Excel-style)" aria-label="Filter ${escapeHtml(rawText)}">▾</button></span>`;
+  });
+}
+
+function enhanceAllTableHeadersWithExcelColFilters() {
+  Object.keys(EXCEL_REMARKS_TABLE_META).forEach(k => enhanceTableHeaderWithExcelColFilters(k));
+}
+
+function updateClearColFiltersPill(tableKey) {
+  const meta = EXCEL_REMARKS_TABLE_META[tableKey];
+  if (!meta) return;
+  const count = getActiveExcelColFilterCount(tableKey);
+  const existingPill = document.querySelector(`.btn-clear-col-filters[data-clear-col-filters="${tableKey}"]`);
+
+  if (count === 0) {
+    if (existingPill) existingPill.remove();
+    return;
+  }
+
+  const labelText = `🧹 Clear Col Filters (${count}) ✕`;
+  if (existingPill) {
+    existingPill.textContent = labelText;
+    return;
+  }
+
+  const pill = document.createElement("button");
+  pill.type = "button";
+  pill.className = "btn-clear-col-filters";
+  pill.setAttribute("data-clear-col-filters", tableKey);
+  pill.title = "Is table ke saaray Excel column filters clear karein";
+  pill.textContent = labelText;
+
+  if (meta.badgeId) {
+    const badgeEl = document.getElementById(meta.badgeId);
+    if (badgeEl && badgeEl.parentElement) {
+      badgeEl.insertAdjacentElement("afterend", pill);
+      return;
+    }
+  }
+  if (tableKey === "wages") {
+    const activeBadge = document.getElementById("wages-active-cont-badge");
+    if (activeBadge && activeBadge.parentElement) {
+      activeBadge.insertAdjacentElement("afterend", pill);
+    }
+  }
+}
+
+function updateExcelRemarksFilterButtons(onlyTableKey = null) {
+  const entries = onlyTableKey && EXCEL_REMARKS_TABLE_META[onlyTableKey]
+    ? [[onlyTableKey, EXCEL_REMARKS_TABLE_META[onlyTableKey]]]
+    : Object.entries(EXCEL_REMARKS_TABLE_META);
+
+  entries.forEach(([key, meta]) => {
+    enhanceTableHeaderWithExcelColFilters(key);
+    const colMap = excelColFilterState[key];
+
+    // Sync toolbar All Remarks button (if table has one)
+    if (meta.btnId && meta.remarksCol) {
+      const active = Boolean(colMap && colMap.has(meta.remarksCol));
+      const btn = document.getElementById(meta.btnId);
+      const lbl = document.getElementById(meta.lblId);
+      let fullTooltip = "Remarks filter (Excel style) — wahi values show hongi jo Remarks me type ki gayi hain";
+      let displayLabel = "All Remarks";
+      if (active) {
+        const sumText = getExcelColSummaryText(key, meta.remarksCol);
+        const sz = colMap.get(meta.remarksCol).size;
+        displayLabel = sz === 1 ? sumText : `Remarks (${sz})`;
+        fullTooltip = `Filtered Remarks: ${sumText}`;
+      }
+      if (lbl) lbl.textContent = displayLabel;
+      if (btn) {
+        btn.classList.toggle("has-multi-active", active);
+        btn.title = fullTooltip;
+      }
     }
 
-    document.querySelectorAll(`.th-excel-filter-btn[data-remarks-filter-table="${key}"]`).forEach(thBtn => {
+    // Highlight every active column header button in this table
+    document.querySelectorAll(`.th-excel-filter-btn[data-col-filter-table="${key}"]`).forEach(thBtn => {
+      const cKey = thBtn.getAttribute("data-col-filter-key");
+      const active = Boolean(colMap && cKey && colMap.has(cKey));
       thBtn.classList.toggle("is-active", active);
-      thBtn.title = active ? fullTooltip : "Filter Remarks (Excel-style)";
+      if (active) {
+        thBtn.title = `Filtered: ${getExcelColSummaryText(key, cKey)} (click to change)`;
+      }
     });
+
+    updateClearColFiltersPill(key);
   });
 }
 window.updateExcelRemarksFilterButtons = updateExcelRemarksFilterButtons;
 
+function clearExcelColFiltersForTable(tableKey, shouldRender = true) {
+  const m = excelColFilterState[tableKey];
+  if (!m) return;
+  m.clear();
+  updateExcelRemarksFilterButtons(tableKey);
+  if (shouldRender) {
+    EXCEL_REMARKS_TABLE_META[tableKey]?.render?.();
+  }
+}
+window.clearExcelColFiltersForTable = clearExcelColFiltersForTable;
+
 function clearExcelRemarksFilter(tableKey, shouldRender = true) {
-  const st = excelRemarksFilterState[tableKey];
-  if (!st) return;
-  st.active = false;
-  st.selected.clear();
-  updateExcelRemarksFilterButtons();
+  const remCol = EXCEL_REMARKS_TABLE_META[tableKey]?.remarksCol;
+  const m = excelColFilterState[tableKey];
+  if (!m) return;
+  if (remCol) m.delete(remCol);
+  updateExcelRemarksFilterButtons(tableKey);
   if (shouldRender) {
     EXCEL_REMARKS_TABLE_META[tableKey]?.render?.();
   }
@@ -3878,7 +4429,7 @@ function clearAllPaymentFilters() {
   if (ch) ch.value = "";
   if (st) st.value = "";
   if (ct) ct.value = "";
-  clearExcelRemarksFilter("payment", false);
+  clearExcelColFiltersForTable("payment", false);
   if (typeof updateAddRowContractorBtnLabel === "function") updateAddRowContractorBtnLabel();
   renderPaymentSheet();
 }
@@ -3887,7 +4438,11 @@ window.clearAllPaymentFilters = clearAllPaymentFilters;
 function getVisibleExcelRemarksOptions() {
   const q = excelRemarksPopoverState.searchTerm.trim().toLowerCase();
   if (!q) return excelRemarksPopoverState.allOptions;
-  return excelRemarksPopoverState.allOptions.filter(opt => opt.label.toLowerCase().includes(q));
+  const qDigits = q.replace(/[,\s]/g, "");
+  return excelRemarksPopoverState.allOptions.filter(opt => {
+    const lbl = opt.label.toLowerCase();
+    return lbl.includes(q) || (qDigits && lbl.replace(/[,\s]/g, "").includes(qDigits));
+  });
 }
 
 function positionExcelRemarksPopover() {
@@ -3994,6 +4549,7 @@ function closeExcelRemarksFilter() {
   if (popover) popover.style.display = "none";
   excelRemarksPopoverState.isOpen = false;
   excelRemarksPopoverState.tableKey = null;
+  excelRemarksPopoverState.colKey = null;
   excelRemarksPopoverState.anchorEl = null;
   excelRemarksPopoverState.preSearchDraft = null;
   excelRemarksPopoverState.searchTerm = "";
@@ -4001,7 +4557,9 @@ function closeExcelRemarksFilter() {
 
 function applyExcelRemarksFilterFromPopover() {
   const tableKey = excelRemarksPopoverState.tableKey;
-  if (!tableKey || !excelRemarksFilterState[tableKey]) {
+  const colKey = excelRemarksPopoverState.colKey;
+  const colMap = excelColFilterState[tableKey];
+  if (!tableKey || !colKey || !colMap) {
     closeExcelRemarksFilter();
     return;
   }
@@ -4017,64 +4575,67 @@ function applyExcelRemarksFilterFromPopover() {
 
   if (allOptions.length > 0 && chosenKeys.length === 0) return;
 
-  const st = excelRemarksFilterState[tableKey];
   if (allOptions.length === 0 || chosenKeys.length === allOptions.length) {
-    st.active = false;
-    st.selected.clear();
+    colMap.delete(colKey);
   } else {
-    st.active = true;
-    st.selected = new Set(chosenKeys);
+    colMap.set(colKey, new Set(chosenKeys));
   }
 
   closeExcelRemarksFilter();
-  updateExcelRemarksFilterButtons();
+  updateExcelRemarksFilterButtons(tableKey);
   EXCEL_REMARKS_TABLE_META[tableKey]?.render?.();
 }
 
-function openExcelRemarksFilter(tableKey, anchorEl) {
+function openExcelColFilter(tableKey, colKey, anchorEl) {
   initExcelRemarksFilterController();
   const popover = document.getElementById("excel-remarks-filter-popover");
-  if (!popover || !anchorEl || !excelRemarksFilterState[tableKey]) return;
+  const colMap = excelColFilterState[tableKey];
+  if (!popover || !anchorEl || !colMap || !colKey) return;
 
-  // Toggle close if clicking the same active trigger
-  if (excelRemarksPopoverState.isOpen && excelRemarksPopoverState.tableKey === tableKey && excelRemarksPopoverState.anchorEl === anchorEl) {
+  if (excelRemarksPopoverState.isOpen &&
+      excelRemarksPopoverState.tableKey === tableKey &&
+      excelRemarksPopoverState.colKey === colKey &&
+      excelRemarksPopoverState.anchorEl === anchorEl) {
     closeExcelRemarksFilter();
     return;
   }
 
-  const allOptions = buildExcelRemarksOptions(tableKey);
-  const st = excelRemarksFilterState[tableKey];
+  const allOptions = buildExcelColFilterOptions(tableKey, colKey);
+  const existingSet = colMap.get(colKey);
   const draft = new Set();
-  if (st.active) {
-    allOptions.forEach(opt => {
-      if (st.selected.has(opt.key)) draft.add(opt.key);
-    });
+  if (existingSet) {
+    allOptions.forEach(opt => { if (existingSet.has(opt.key)) draft.add(opt.key); });
   } else {
     allOptions.forEach(opt => draft.add(opt.key));
   }
 
   excelRemarksPopoverState.isOpen = true;
   excelRemarksPopoverState.tableKey = tableKey;
+  excelRemarksPopoverState.colKey = colKey;
   excelRemarksPopoverState.anchorEl = anchorEl;
   excelRemarksPopoverState.allOptions = allOptions;
   excelRemarksPopoverState.draftSelected = draft;
   excelRemarksPopoverState.preSearchDraft = null;
   excelRemarksPopoverState.searchTerm = "";
 
+  const thEl = anchorEl.closest("th");
+  const rawColLabel = thEl
+    ? (thEl.textContent || "").replace(/[▾▼]/g, "").trim()
+    : (colKey === EXCEL_REMARKS_TABLE_META[tableKey]?.remarksCol ? "Remarks" : colKey);
+
   const titleEl = document.getElementById("erf-title");
   if (titleEl) {
-    if (tableKey === "wages" && _wagesActiveSubTab === "advances") {
-      titleEl.textContent = "Filter Advance Notes / Remarks";
-    } else {
-      titleEl.textContent = EXCEL_REMARKS_TABLE_META[tableKey]?.title || "Filter Remarks";
-    }
+    titleEl.textContent = `Filter: ${rawColLabel}`;
   }
 
   const searchEl = document.getElementById("erf-search-input");
-  if (searchEl) searchEl.value = "";
+  if (searchEl) {
+    searchEl.value = "";
+    searchEl.placeholder = `Search ${rawColLabel.toLowerCase()}...`;
+  }
 
   const clearBtn = document.getElementById("erf-btn-clear");
-  if (clearBtn) clearBtn.style.visibility = st.active ? "visible" : "hidden";
+  if (clearBtn) clearBtn.style.visibility = existingSet ? "visible" : "hidden";
 
   renderExcelRemarksPopoverList();
   popover.style.display = "flex";
@@ -4085,20 +4646,40 @@ function openExcelRemarksFilter(tableKey, anchorEl) {
   }, 10);
 }
 
+function openExcelRemarksFilter(tableKey, anchorEl) {
+  const remCol = EXCEL_REMARKS_TABLE_META[tableKey]?.remarksCol;
+  if (!remCol) return;
+  openExcelColFilter(tableKey, remCol, anchorEl);
+}
+
 function initExcelRemarksFilterController() {
   if (excelRemarksPopoverState.initialized) return;
   const popover = document.getElementById("excel-remarks-filter-popover");
   if (!popover) return;
   excelRemarksPopoverState.initialized = true;
 
-  // Event delegation for both toolbar triggers and table header funnel buttons
+  // Event delegation for column filter buttons, toolbar remarks buttons & clear-all pills
   document.addEventListener("click", (e) => {
+    const clearPill = e.target.closest("[data-clear-col-filters]");
+    if (clearPill) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeExcelRemarksFilter();
+      clearExcelColFiltersForTable(clearPill.getAttribute("data-clear-col-filters"), true);
+      return;
+    }
+    const colTrigger = e.target.closest("[data-col-filter-table][data-col-filter-key]");
+    if (colTrigger) {
+      e.preventDefault();
+      e.stopPropagation();
+      openExcelColFilter(colTrigger.getAttribute("data-col-filter-table"), colTrigger.getAttribute("data-col-filter-key"), colTrigger);
+      return;
+    }
     const trigger = e.target.closest("[data-remarks-filter-table]");
     if (trigger) {
       e.preventDefault();
       e.stopPropagation();
-      const tableKey = trigger.dataset.remarksFilterTable;
-      openExcelRemarksFilter(tableKey, trigger);
+      openExcelRemarksFilter(trigger.dataset.remarksFilterTable, trigger);
       return;
     }
     if (excelRemarksPopoverState.isOpen && !popover.contains(e.target)) {
@@ -4163,10 +4744,16 @@ function initExcelRemarksFilterController() {
   document.getElementById("erf-btn-apply")?.addEventListener("click", applyExcelRemarksFilterFromPopover);
   document.getElementById("erf-btn-clear")?.addEventListener("click", () => {
     const tKey = excelRemarksPopoverState.tableKey;
+    const cKey = excelRemarksPopoverState.colKey;
     closeExcelRemarksFilter();
-    if (tKey) clearExcelRemarksFilter(tKey, true);
+    if (tKey && cKey && excelColFilterState[tKey]) {
+      excelColFilterState[tKey].delete(cKey);
+      updateExcelRemarksFilterButtons(tKey);
+      EXCEL_REMARKS_TABLE_META[tKey]?.render?.();
+    }
   });
 
+  enhanceAllTableHeadersWithExcelColFilters();
   updateExcelRemarksFilterButtons();
 }
 
@@ -4192,7 +4779,7 @@ function initPendingStylesView() {
       if (stageFilter) stageFilter.value = "active";
       if (catFilter) catFilter.value = "";
       if (contFilter) contFilter.value = "";
-      clearExcelRemarksFilter("pending", false);
+      clearExcelColFiltersForTable("pending", false);
       renderPendingStylesView();
     });
   }
@@ -4227,20 +4814,21 @@ function populatePendingContractorFilter(pipelineRows = []) {
 
 function getFilteredPendingStyles(searchOverride = undefined, options = {}) {
   const ignoreRemarks = Boolean(options && options.ignoreRemarks);
+  const skipColFilters = Boolean(options && options.skipColFilters);
   const searchQuery = searchOverride !== undefined
     ? String(searchOverride || "").trim()
     : (document.getElementById("ps-search-input")?.value || "").trim();
   const stageVal = document.getElementById("filter-ps-stage")?.value || "active";
   const catVal = (document.getElementById("filter-ps-category")?.value || "").toLowerCase().trim();
   const contVal = (document.getElementById("filter-ps-contractor")?.value || "").toLowerCase().trim();
-  const remFilterActive = !ignoreRemarks && isExcelRemarksFilterActive("pending");
-  const isFilterActive = Boolean(searchQuery || (stageVal && stageVal !== "active") || catVal || contVal || isExcelRemarksFilterActive("pending"));
+  const colFilterActive = !skipColFilters && isAnyExcelColFilterActive("pending");
+  const isFilterActive = Boolean(searchQuery || (stageVal && stageVal !== "active") || catVal || contVal || isAnyExcelColFilterActive("pending"));
 
   const allRows = (window.db && typeof window.db.getPendingStylesPipeline === "function")
     ? window.db.getPendingStylesPipeline()
     : [];
 
-  const filtered = allRows.filter(item => {
+  const preFiltered = allRows.filter(item => {
     if (stageVal === "active") {
       if (item.stage === "resolved" || item.is_resolved) return false;
     } else if (stageVal === "not_received") {
@@ -4265,10 +4853,13 @@ function getFilteredPendingStyles(searchOverride = undefined, options = {}) {
 
     const catMatch = !catVal || (item.category || "").toLowerCase() === catVal;
     const contMatch = !contVal || (item.contractor_name || "").toLowerCase().includes(contVal);
-    const remMatch = !remFilterActive || matchesExcelRemarksFilter("pending", item.remarks || "");
 
-    return qMatch && catMatch && contMatch && remMatch;
+    return qMatch && catMatch && contMatch;
   });
+
+  const filtered = colFilterActive
+    ? preFiltered.filter((item, idx) => matchesAllExcelColFilters("pending", item, ignoreRemarks ? "remarks" : null, { seqSr: idx + 1 }))
+    : preFiltered;
 
   if (typeof updateMultiStyleButtonBadges === "function" && searchOverride === undefined) {
     updateMultiStyleButtonBadges();
@@ -5733,7 +6324,7 @@ function initFinalStyleView() {
   }
   document.getElementById("btn-clear-daily-filter")?.addEventListener("click", () => {
     if (dailySearchInp) dailySearchInp.value = "";
-    clearExcelRemarksFilter("daily", false);
+    clearExcelColFiltersForTable("daily", false);
     renderFinalStyleSheet();
   });
 
@@ -5864,13 +6455,14 @@ function setQuickRemark(tag) {
 
 function getFilteredDailyStyles(searchOverride = undefined, options = {}) {
   const ignoreRemarks = Boolean(options && options.ignoreRemarks);
+  const skipColFilters = Boolean(options && options.skipColFilters);
   const dailyQuery = searchOverride !== undefined
     ? String(searchOverride || "").trim()
     : (document.getElementById("daily-search-input")?.value || "").trim();
-  const remFilterActive = !ignoreRemarks && isExcelRemarksFilterActive("daily");
+  const colFilterActive = !skipColFilters && isAnyExcelColFilterActive("daily");
   const allList = window.db?.getFinalStyles ? window.db.getFinalStyles() : [];
-  if (!dailyQuery && !remFilterActive) {
-    return { list: allList, allList, dailyQuery: "", remFilterActive: false, isFilterActive: isExcelRemarksFilterActive("daily") };
+  if (!dailyQuery && !colFilterActive) {
+    return { list: allList, allList, dailyQuery: "", remFilterActive: false, isFilterActive: isAnyExcelColFilterActive("daily") };
   }
 
   const filtered = allList.filter(item => {
@@ -5883,15 +6475,15 @@ function getFilteredDailyStyles(searchOverride = undefined, options = {}) {
       item.remarks,
       item.time_remarks
     ]);
-    const rOk = !remFilterActive || matchesExcelRemarksFilter("daily", item.time_remarks || "");
-    return qOk && rOk;
+    const cOk = !colFilterActive || matchesAllExcelColFilters("daily", item, ignoreRemarks ? "time_remarks" : null);
+    return qOk && cOk;
   });
   return {
     list: filtered,
     allList,
     dailyQuery,
-    remFilterActive,
-    isFilterActive: Boolean(dailyQuery || isExcelRemarksFilterActive("daily"))
+    remFilterActive: isExcelRemarksFilterActive("daily"),
+    isFilterActive: Boolean(dailyQuery || isAnyExcelColFilterActive("daily"))
   };
 }
 
@@ -10149,6 +10741,15 @@ function updateHeaderUserProfile(user) {
       mgmtBtn.classList.add("is-hidden");
       mgmtBtn.style.setProperty("display", "none", "important");
     }
+    const mobileUsersBtn = document.getElementById("mobile-btn-open-users");
+    if (mobileUsersBtn) {
+      mobileUsersBtn.classList.toggle("is-hidden", !canManage);
+      mobileUsersBtn.style.display = canManage ? "inline-flex" : "none";
+    }
+  }
+  const mobHeaderInitials = document.getElementById("mobile-header-user-initials");
+  if (mobHeaderInitials && avatarEl) {
+    mobHeaderInitials.textContent = avatarEl.textContent;
   }
 }
 
@@ -12214,15 +12815,24 @@ function renderPaymentSheet() {
   const badgePayment = document.getElementById("badge-payment-count");
   if (badgePayment) badgePayment.textContent = list.length;
   updateMultiStyleButtonBadges();
-  updateExcelRemarksFilterButtons();
 
-  const remFilterActive = isExcelRemarksFilterActive("payment");
-  const isSubFilterActive = Boolean(channelFilter || statusFilter || contractorFilter || remFilterActive);
+  const colFilterActive = isAnyExcelColFilterActive("payment");
+  const isSubFilterActive = Boolean(channelFilter || statusFilter || contractorFilter || colFilterActive);
   const isAnyFilterActive = Boolean(query || isSubFilterActive);
 
-  // Filter list for active view (sub-filters query, channel, status, contractor, remarks)
-  const filtered = sourceItems.filter(item => {
-    // Query match (single or comma/newline multi-style)
+  // Pre-sort and attach live display values so ALL Excel column filters match exact rendered cells
+  const payMasterMap = buildMasterLookupMapForPayment();
+  const sortedSource = sourceItems.slice().sort((a, b) =>
+    ((parseInt(a.sr_no, 10) || parseInt(a.id, 10) || 0) - (parseInt(b.sr_no, 10) || parseInt(b.id, 10) || 0)) ||
+    ((parseInt(a.id, 10) || 0) - (parseInt(b.id, 10) || 0))
+  ).map((item, idx) => ({
+    ...item,
+    _seqSr: idx + 1,
+    _payDisp: getPaymentRowDisplayValues(item, payMasterMap, idx + 1)
+  }));
+
+  // Filter list for active view (sub-filters query, channel, status, contractor, and all Excel column filters)
+  const filtered = sortedSource.filter(item => {
     const qMatch = matchesMultiStyleSearch(query, [
       item.style_code,
       item.contractor_name,
@@ -12233,10 +12843,8 @@ function renderPaymentSheet() {
       item.period
     ]);
 
-    // Channel filter
     const cMatch = !channelFilter || item.payment_channel === channelFilter;
 
-    // Status filter
     let sMatch = true;
     const rem2 = (item.remarks_2 || item.status_remarks || item.status || "").toLowerCase();
     const totBal = item.total_balance != null ? item.total_balance : 0;
@@ -12244,20 +12852,13 @@ function renderPaymentSheet() {
     else if (statusFilter === "deduction") sMatch = rem2.includes("deduction");
     else if (statusFilter === "balance") sMatch = totBal > 0;
 
-    // Contractor filter
     const contMatch = !contractorFilter || (item.contractor_name || "").toLowerCase() === contractorFilter;
+    const colMatch = !colFilterActive || matchesAllExcelColFilters("payment", item, null, { masterLookupMap: payMasterMap });
 
-    // Excel-style Remarks filter
-    const remMatch = !remFilterActive || matchesExcelRemarksFilter("payment", item.remarks_1 || item.remarks || "");
-
-    return qMatch && cMatch && sMatch && contMatch && remMatch;
+    return qMatch && cMatch && sMatch && contMatch && colMatch;
   });
 
-  // Sort ascending by sr_no (1, 2, 3 ...) with deterministic id tie-breaker so row 1 always shows first
-  filtered.sort((a, b) =>
-    ((parseInt(a.sr_no, 10) || parseInt(a.id, 10) || 0) - (parseInt(b.sr_no, 10) || parseInt(b.id, 10) || 0)) ||
-    ((parseInt(a.id, 10) || 0) - (parseInt(b.id, 10) || 0))
-  );
+  updateExcelRemarksFilterButtons("payment");
 
   // -------------------------------------------------------------
   // RENDER 1: EXCEL RATE APPROVAL TABLE
@@ -12389,7 +12990,7 @@ function renderPaymentSheet() {
         const isFlagged = Boolean(item.is_flagged);
 
         return `
-          <tr class="${isClosed ? 'row-closed' : ''}">
+          <tr>
             <td style="text-align: center; vertical-align: middle; font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted);">${srNo}</td>
             <td class="${isFlagged ? 'cell-style-flagged' : ''}" style="text-align: center; vertical-align: middle; cursor: pointer;" onclick="runSmartStyleAudit('${escapeHtml(styleCode)}', '${escapeHtml(working)}', true)" title="Click to view full smart audit">
               <strong>${escapeHtml(styleCode)}</strong>
@@ -12397,7 +12998,7 @@ function renderPaymentSheet() {
             <td style="text-align: center; vertical-align: middle; font-size: 0.775rem;">${escapeHtml(working)}</td>
             <td style="text-align: center; vertical-align: middle; font-weight: 600; position: relative;">
               <span>${escapeHtml(contName)}</span>
-              ${(canCreate && !isRowLocked && contName) ? `<button type="button" class="pay-inline-add-cont-btn ${isLastInContBlock ? 'is-group-end' : ''}" onclick="event.stopPropagation(); openAddPaymentRowForContractor(${item.id}, '${escapeHtml(contName).replace(/'/g, "\\'")}')" title="Yahan ${escapeHtml(contName)} ke liye nayi row add karein">+</button>` : ""}
+              ${(canCreate && contName) ? `<button type="button" class="pay-inline-add-cont-btn ${isLastInContBlock ? 'is-group-end' : ''}" onclick="event.stopPropagation(); openAddPaymentRowForContractor(${item.id}, '${escapeHtml(contName).replace(/'/g, "\\'")}')" title="Yahan ${escapeHtml(contName)} ke liye nayi row add karein">+</button>` : ""}
             </td>
             <td style="text-align: center; vertical-align: middle; font-family: var(--font-mono);">${rate ? rate : ''}</td>
             <td style="text-align: center; vertical-align: middle; font-family: var(--font-mono); font-weight: 700;">${cutQty.toLocaleString()}</td>
@@ -12449,7 +13050,7 @@ function renderPaymentSheet() {
             </td>
             <td style="text-align: center; vertical-align: middle; white-space: nowrap; padding: 2px 4px !important;">
               <div style="display: flex; gap: 0.2rem; justify-content: center; align-items: center;">
-                ${(canCreate && !isRowLocked) ? `<button type="button" class="btn btn-secondary btn-icon" style="width: 22px; height: 22px; min-height: 22px; font-size: 0.72rem; padding: 0; color: #10b981; font-weight: 900;" onclick="openAddPaymentRowForContractor(${item.id}, '${escapeHtml(contName).replace(/'/g, "\\'")}')" title="Is row ke neeche ${escapeHtml(contName || 'contractor')} ki nayi row add karein">➕</button>` : ""}
+                ${canCreate ? `<button type="button" class="btn btn-secondary btn-icon" style="width: 22px; height: 22px; min-height: 22px; font-size: 0.72rem; padding: 0; color: #10b981; font-weight: 900;" onclick="openAddPaymentRowForContractor(${item.id}, '${escapeHtml(contName).replace(/'/g, "\\'")}')" title="Is row ke neeche ${escapeHtml(contName || 'contractor')} ki nayi row add karein">➕</button>` : ""}
                 <button type="button" class="btn btn-secondary btn-icon" style="width: 22px; height: 22px; min-height: 22px; font-size: 0.72rem; padding: 0;" onclick="runSmartStyleAudit('${escapeHtml(styleCode)}', '${escapeHtml(working)}', true)" title="Smart Audit Check">🔍</button>
                 ${canEdit ? `<button type="button" class="btn btn-secondary btn-icon" style="width: 22px; height: 22px; min-height: 22px; font-size: 0.72rem; padding: 0;" onclick="openPaymentEntryModal(${item.id})" title="Edit Entry">✏️</button>` : ""}
                 ${canDelete ? `<button type="button" class="btn btn-secondary btn-icon" style="width: 22px; height: 22px; min-height: 22px; font-size: 0.72rem; padding: 0; color: var(--accent-rose);" onclick="deletePaymentEntryAction(${item.id})" title="Delete Entry">🗑️</button>` : ""}
@@ -13947,6 +14548,7 @@ function initWorkDistributionView() {
       if (floorFilter) floorFilter.value = "";
       if (itemFilter) itemFilter.value = "";
       activeDistContractorFilter = "";
+      clearExcelColFiltersForTable("distribution", false);
       renderWorkDistribution();
       showToast("Distribution filters reset", "info");
     });
@@ -14346,26 +14948,31 @@ function renderWorkDistribution() {
 
     // Item filter
     const iMatch = !itemFilterVal || (item.item || "").toLowerCase() === itemFilterVal;
+    const colMatch = matchesAllExcelColFilters("distribution", item);
 
-    return qMatch && cMatch && fMatch && iMatch;
+    return qMatch && cMatch && fMatch && iMatch && colMatch;
   });
 
   // 4. Render Table Rows
   const totalFilteredCount = filtered.length;
   const isSearchActive = Boolean(query);
+  const isColFiltered = isAnyExcelColFilterActive("distribution");
   const displayList = filtered;
 
   const workDistBadge = document.getElementById("work-dist-records-badge");
   if (workDistBadge) {
     if (isSearchActive) {
       workDistBadge.textContent = `Search results: ${totalFilteredCount} records`;
+    } else if (isColFiltered) {
+      workDistBadge.textContent = `Filtered: ${totalFilteredCount} of ${sourceEntries.length} records`;
     } else {
       workDistBadge.textContent = `Showing all ${totalFilteredCount} records`;
     }
   }
+  updateExcelRemarksFilterButtons("distribution");
 
   if (filtered.length === 0) {
-    const isFiltered = !!(query || contFilterVal || floorFilterVal || itemFilterVal);
+    const isFiltered = !!(query || contFilterVal || floorFilterVal || itemFilterVal || isColFiltered);
     tbody.innerHTML = `
       <tr>
         <td colspan="10" style="text-align: center; vertical-align: middle; padding: 3rem 1.5rem; color: var(--text-muted);">
@@ -16863,19 +17470,22 @@ function renderTrashView() {
         return false;
       }
     }
-    if (!query) return true;
-    const matchTitle = (item.title || "").toLowerCase().includes(query);
-    const matchSub = (item.subtitle || "").toLowerCase().includes(query);
-    const matchUser = (item.deleted_by || "").toLowerCase().includes(query);
-    const matchType = (item.entity_type || "").toLowerCase().includes(query);
-    const d = item.data || item.item_data || {};
-    const matchStyle = (d.style_code || "").toLowerCase().includes(query);
-    const matchContractor = (d.contractor_name || "").toLowerCase().includes(query);
-    const matchChallanRec = (d.challan_rec || "").toLowerCase().includes(query);
-    const matchChallanDis = (d.challan_dis || "").toLowerCase().includes(query);
-    const matchChallanDs = (d.challan_no || "").toLowerCase().includes(query);
-    return matchTitle || matchSub || matchUser || matchType || matchStyle || matchContractor || matchChallanRec || matchChallanDis || matchChallanDs;
+    if (query) {
+      const matchTitle = (item.title || "").toLowerCase().includes(query);
+      const matchSub = (item.subtitle || "").toLowerCase().includes(query);
+      const matchUser = (item.deleted_by || "").toLowerCase().includes(query);
+      const matchType = (item.entity_type || "").toLowerCase().includes(query);
+      const d = item.data || item.item_data || {};
+      const matchStyle = (d.style_code || "").toLowerCase().includes(query);
+      const matchContractor = (d.contractor_name || "").toLowerCase().includes(query);
+      const matchChallanRec = (d.challan_rec || "").toLowerCase().includes(query);
+      const matchChallanDis = (d.challan_dis || "").toLowerCase().includes(query);
+      const matchChallanDs = (d.challan_no || "").toLowerCase().includes(query);
+      if (!(matchTitle || matchSub || matchUser || matchType || matchStyle || matchContractor || matchChallanRec || matchChallanDis || matchChallanDs)) return false;
+    }
+    return matchesAllExcelColFilters("trash", item);
   });
+  updateExcelRemarksFilterButtons("trash");
 
   const tbody = document.getElementById("trash-table-body");
   const emptyState = document.getElementById("trash-empty-state");
@@ -20125,9 +20735,11 @@ function renderContractorWagesView() {
 
   // VIEW 1: ALL CONTRACTORS MASTER SUMMARY SHEET
   if (_wagesActiveSubTab === "all") {
-    const allContRows = window.db.getAllContractorsWagesSummary(period).filter(r =>
-      matchesMultiStyleSearch(searchQuery, [r.contractor_name], { hasStyleCode: false })
-    );
+    const wagesColActive = isAnyExcelColFilterActive("wages");
+    const allContRows = window.db.getAllContractorsWagesSummary(period)
+      .filter(r => matchesMultiStyleSearch(searchQuery, [r.contractor_name], { hasStyleCode: false }))
+      .map((r, idx) => ({ ...r, _seqSr: idx + 1 }))
+      .filter(r => !wagesColActive || matchesAllExcelColFilters("wages", r));
 
     const masterContHdr = summary.isMixedPct ? "CONT COMM" : `CONT ${contPctLabel} COMM`;
     const masterPlusHdr = summary.isMixedPct ? "CARIGER + COMM" : `CARIGER + ${contPctLabel}`;
@@ -20150,6 +20762,7 @@ function renderContractorWagesView() {
         <th style="text-align: center; width: 120px;">OPEN SHEET</th>
       </tr>
     `;
+    updateExcelRemarksFilterButtons("wages");
 
     if (allContRows.length === 0) {
       tbody.innerHTML = `
@@ -20240,9 +20853,11 @@ function renderContractorWagesView() {
 
   // VIEW 2: JOINT / MULTI-CONTRACTOR STYLES SPLIT QUEUE
   if (_wagesActiveSubTab === "joint") {
-    const filteredJoint = jointList.filter(j =>
-      matchesMultiStyleSearch(searchQuery, [j.style_code, j.raw_contractor, j.category])
-    );
+    const jointColActive = isAnyExcelColFilterActive("wages");
+    const filteredJoint = jointList
+      .filter(j => matchesMultiStyleSearch(searchQuery, [j.style_code, j.raw_contractor, j.category]))
+      .map((j, idx) => ({ ...j, _seqSr: idx + 1 }))
+      .filter(j => !jointColActive || matchesAllExcelColFilters("wages", j));
 
     thead.innerHTML = `
       <tr>
@@ -20258,6 +20873,7 @@ function renderContractorWagesView() {
         <th style="text-align: center; width: 170px;">ACTION</th>
       </tr>
     `;
+    updateExcelRemarksFilterButtons("wages");
 
     if (filteredJoint.length === 0) {
       tbody.innerHTML = `
@@ -20303,11 +20919,11 @@ function renderContractorWagesView() {
 
   // VIEW 3: ADVANCE PAY / RETURN TO HEAD LEDGER
   if (_wagesActiveSubTab === "advances") {
-    const advRemActive = isExcelRemarksFilterActive("wages");
-    const filteredAdvs = advRowsPeriod.filter(a =>
-      matchesMultiStyleSearch(searchQuery, [a.contractor_name, a.notes, a.entry_date], { hasStyleCode: false }) &&
-      (!advRemActive || matchesExcelRemarksFilter("wages", a.notes || ""))
-    );
+    const advColActive = isAnyExcelColFilterActive("wages");
+    const filteredAdvs = advRowsPeriod
+      .filter(a => matchesMultiStyleSearch(searchQuery, [a.contractor_name, a.notes, a.entry_date], { hasStyleCode: false }))
+      .map((a, idx) => ({ ...a, _seqSr: idx + 1 }))
+      .filter(a => !advColActive || matchesAllExcelColFilters("wages", a));
 
     thead.innerHTML = `
       <tr>
@@ -20319,20 +20935,20 @@ function renderContractorWagesView() {
         <th>
           <span class="th-filter-wrap">
             <span>NOTES / REMARKS</span>
-            <button type="button" class="th-excel-filter-btn" data-remarks-filter-table="wages"
+            <button type="button" class="th-excel-filter-btn" data-col-filter-table="wages" data-col-filter-key="remarks"
               title="Filter Remarks (Excel-style)" aria-label="Filter Remarks">▾</button>
           </span>
         </th>
         <th style="text-align: center; width: 90px;">ACTION</th>
       </tr>
     `;
-    updateExcelRemarksFilterButtons();
+    updateExcelRemarksFilterButtons("wages");
 
     if (filteredAdvs.length === 0) {
       tbody.innerHTML = `
         <tr>
           <td colspan="7" style="text-align: center; padding: 2.2rem; color: var(--text-muted);">
-            ${advRemActive ? `Active remarks filter se koi matching advance/return entry nahi mili. <button type="button" class="btn btn-secondary btn-xs" style="margin-left: 0.4rem;" onclick="clearExcelRemarksFilter('wages', true)">✕ Clear Remarks Filter</button>` : `Is period mein abhi koi Advance ya Return entry nahi hai. Ooper <strong>"💸 Advance / Return"</strong> se entry karein.`}
+            ${advColActive ? `Active column filter se koi matching advance/return entry nahi mili. <button type="button" class="btn btn-secondary btn-xs" style="margin-left: 0.4rem;" onclick="clearExcelColFiltersForTable('wages', true)">✕ Clear Filters</button>` : `Is period mein abhi koi Advance ya Return entry nahi hai. Ooper <strong>"💸 Advance / Return"</strong> se entry karein.`}
           </td>
         </tr>
       `;
@@ -20373,11 +20989,15 @@ function renderContractorWagesView() {
   }
 
   // VIEW 4: INDIVIDUAL CONTRACTOR EXCEL-STYLE WAGES SHEET
-  const wagesRemActive = isExcelRemarksFilterActive("wages");
-  const rows = window.db.getContractorPaySplits(period, activeContName).filter(r =>
-    matchesMultiStyleSearch(searchQuery, [r.style_code, r.category, r.remarks, r.contractor_name]) &&
-    (!wagesRemActive || matchesExcelRemarksFilter("wages", r.remarks || ""))
-  );
+  const wagesColActive = isAnyExcelColFilterActive("wages");
+  const rows = window.db.getContractorPaySplits(period, activeContName)
+    .filter(r => matchesMultiStyleSearch(searchQuery, [r.style_code, r.category, r.remarks, r.contractor_name]))
+    .map((r, idx) => ({
+      ...r,
+      _seqSr: idx + 1,
+      _metrics: window.db?.computeContractorPayRowMetrics ? window.db.computeContractorPayRowMetrics(r, splitRowsPeriod) : {}
+    }))
+    .filter(r => !wagesColActive || matchesAllExcelColFilters("wages", r, null, { splitRowsPeriod }));
 
   thead.innerHTML = `
     <tr>
@@ -20397,21 +21017,21 @@ function renderContractorWagesView() {
       <th style="min-width: 180px;">
         <span class="th-filter-wrap">
           <span>Remarks</span>
-          <button type="button" class="th-excel-filter-btn" data-remarks-filter-table="wages"
+          <button type="button" class="th-excel-filter-btn" data-col-filter-table="wages" data-col-filter-key="remarks"
             title="Filter Remarks (Excel-style)" aria-label="Filter Remarks">▾</button>
         </span>
       </th>
       <th style="width: 115px; text-align: center;">ACTIONS</th>
     </tr>
   `;
-  updateExcelRemarksFilterButtons();
+  updateExcelRemarksFilterButtons("wages");
 
   if (rows.length === 0) {
     tbody.innerHTML = `
       <tr>
         <td colspan="15" style="text-align: center; padding: 2.3rem; color: var(--text-muted);">
-          ${wagesRemActive
-            ? `Active remarks filter se <strong>${escapeHtml(activeContName)}</strong> ki koi matching style row nahi mili. <div style="margin-top: 0.5rem;"><button type="button" class="btn btn-secondary btn-xs" onclick="clearExcelRemarksFilter('wages', true)">✕ Clear Remarks Filter</button></div>`
+          ${wagesColActive
+            ? `Active column filters se <strong>${escapeHtml(activeContName)}</strong> ki koi matching style row nahi mili. <div style="margin-top: 0.5rem;"><button type="button" class="btn btn-secondary btn-xs" onclick="clearExcelColFiltersForTable('wages', true)">✕ Clear Col Filters</button></div>`
             : `<strong>${escapeHtml(activeContName)}</strong> ke liye is period (${escapeHtml(period || '-')}) mein abhi koi style row nahi hai.
           <div style="margin-top: 0.5rem;">
             <strong>"🔄 Load from Payment Sheet"</strong> dabayein ya <strong>"+ Add Style Row"</strong> se add karein.
@@ -20579,7 +21199,7 @@ function renderContractorWagesView() {
 function switchContractorWagesSubTab(subTab) {
   const next = subTab || "all";
   if (next !== _wagesActiveSubTab) {
-    clearExcelRemarksFilter("wages", false);
+    clearExcelColFiltersForTable("wages", false);
   }
   _wagesActiveSubTab = next;
   renderContractorWagesView();

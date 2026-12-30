@@ -3851,6 +3851,59 @@ body.auth-locked .mobile-bottom-nav {
   font-weight: 600;
 }
 
+.btn-mobile-profile-menu {
+  display: none;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.mobile-drawer-actions-row {
+  display: flex;
+  gap: 0.45rem;
+  margin-top: 0.7rem;
+  flex-wrap: wrap;
+}
+
+.mobile-drawer-action-btn {
+  flex: 1 1 0;
+  min-width: 72px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  height: 36px;
+  padding: 0 0.55rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.mobile-drawer-action-btn:hover {
+  border-color: var(--primary);
+  background: var(--bg-card-hover);
+}
+
+.mobile-drawer-action-btn.is-danger {
+  color: #f43f5e;
+  border-color: rgba(244, 63, 94, 0.35);
+  background: rgba(244, 63, 94, 0.08);
+}
+
+.mobile-drawer-action-btn.is-hidden {
+  display: none !important;
+}
+
 /* 3. Tablets (768px - 1023px) */
 @media (max-width: 1023px) {
   #btn-palette-picker {
@@ -4123,7 +4176,7 @@ body.auth-locked .mobile-bottom-nav {
     display: none !important;
   }
 
-  /* Actions Group on Right - ALIGNED IN SAME LINE WITH LOGO */
+  /* Actions Group on Right - ALIGNED IN SAME LINE WITH LOGO (NEVER CLIPPED ON ANY PHONE) */
   .header-actions {
     display: flex !important;
     align-items: center !important;
@@ -4132,20 +4185,51 @@ body.auth-locked .mobile-bottom-nav {
     gap: 0.25rem !important;
     margin-left: auto !important;
     flex-shrink: 0 !important;
+    min-width: 0 !important;
   }
 
-  /* Hide Desktop New Style Entry and Palette Trigger from Header on Mobile (moved under tabs in menu) */
+  /* Move secondary buttons (New Entry, Palette, Theme, Calculator, Users, Logout) into Menu Drawer on Mobile */
   .header-actions #btn-open-new-entry,
-  #btn-palette-picker {
+  #btn-palette-picker,
+  #btn-theme-toggle,
+  #btn-toggle-calculator,
+  #user-header-profile {
+    display: none !important;
+  }
+
+  .btn-mobile-profile-menu {
+    display: inline-flex !important;
+  }
+
+  .btn-mobile-profile-menu .user-avatar-badge {
+    width: 29px !important;
+    height: 29px !important;
+    font-size: 0.68rem !important;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25) !important;
+  }
+
+  .undo-redo-group {
+    padding: 2px !important;
+    gap: 2px !important;
+  }
+
+  .btn-undo-redo {
+    padding: 0 6px !important;
+    min-width: 28px !important;
+    height: 28px !important;
+  }
+
+  .undo-redo-label {
     display: none !important;
   }
 
   .neon-status-pill {
-    padding: 0.28rem 0.42rem !important;
+    padding: 0.28rem 0.4rem !important;
     margin: 0 !important;
     border-radius: var(--radius-sm) !important;
     display: inline-flex !important;
     align-items: center !important;
+    height: 28px !important;
   }
 
   .neon-status-label {
@@ -4158,19 +4242,69 @@ body.auth-locked .mobile-bottom-nav {
     margin: 0 !important;
   }
 
-  #btn-theme-toggle {
-    width: 30px !important;
-    height: 30px !important;
-    padding: 0 !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    border-radius: var(--radius-sm) !important;
+  /* Prevent horizontal clipping on narrow phones (Dashboard cards, etc.) */
+  html,
+  body,
+  .app-main,
+  .tab-view {
+    max-width: 100% !important;
+    overflow-x: clip !important;
+    box-sizing: border-box !important;
+  }
+
+  .dash-two-col-grid {
+    grid-template-columns: 1fr !important;
+    gap: 0.85rem !important;
+    min-width: 0 !important;
+  }
+
+  .dash-card,
+  .dash-contractor-list,
+  .dash-cont-card,
+  .dash-alert-row,
+  .dash-stream-row {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .dash-card {
+    padding: 0.85rem 0.8rem !important;
+    overflow: hidden !important;
+  }
+
+  .dash-cont-card,
+  .dash-alert-row {
+    padding: 0.6rem 0.68rem !important;
+    gap: 0.5rem !important;
+  }
+
+  .dash-cont-right {
     flex-shrink: 0 !important;
+    text-align: right !important;
+  }
+
+  .dash-contractor-list {
+    padding-right: 0 !important;
+  }
+
+  .brand-wrapper {
+    min-width: 0 !important;
+    flex-shrink: 1 !important;
+  }
+
+  .brand-text {
+    min-width: 0 !important;
+  }
+
+  .brand-text h1 {
+    font-size: 0.9rem !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
   }
 
   .user-header-profile {
-    display: flex !important;
+    display: none !important;
     align-items: center !important;
     gap: 0.2rem !important;
     flex-shrink: 0 !important;
@@ -5680,17 +5814,17 @@ body.auth-locked .mobile-bottom-nav {
   vertical-align: middle !important;
 }
 
-/* Green Row for Closed Styles */
+/* Simple clean rows (green highlight removed per user request) */
 .table-rate-approval tr.row-closed td {
-  background: #e2efda !important;
-  color: #1e4620 !important;
+  background: transparent !important;
+  color: inherit !important;
   text-align: center !important;
   vertical-align: middle !important;
 }
 
 [data-theme="dark"] .table-rate-approval tr.row-closed td {
-  background: rgba(34, 197, 94, 0.18) !important;
-  color: #86efac !important;
+  background: transparent !important;
+  color: inherit !important;
   text-align: center !important;
   vertical-align: middle !important;
 }
@@ -9180,13 +9314,13 @@ td .badge-tag {
     background-color: var(--bg-surface-hover, #1e293b) !important;
   }
 
-  /* Closed rows (Green) for Payment Sheet */
+  /* Closed rows kept simple (no green highlight) for Payment Sheet */
   #table-rate-approval tbody tr.row-closed td:not([colspan]):nth-child(1),
   #table-rate-approval tbody tr.row-closed td:not([colspan]):nth-child(2),
   #table-rate-approval tbody tr.row-closed td:not([colspan]):nth-child(3),
   #table-rate-approval tbody tr.row-closed td:not([colspan]):nth-child(4) {
-    background-color: #1a382b !important;
-    color: #86efac !important;
+    background-color: var(--bg-surface, #0f172a) !important;
+    color: var(--text-main, #f1f5f9) !important;
   }
 
   /* Flagged style code cell */
@@ -9215,8 +9349,8 @@ td .badge-tag {
   [data-theme="light"] #table-rate-approval tbody tr.row-closed td:not([colspan]):nth-child(2),
   [data-theme="light"] #table-rate-approval tbody tr.row-closed td:not([colspan]):nth-child(3),
   [data-theme="light"] #table-rate-approval tbody tr.row-closed td:not([colspan]):nth-child(4) {
-    background-color: #e2efda !important;
-    color: #1e4620 !important;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
   }
 
   [data-theme="light"] #table-rate-approval tbody td.cell-style-flagged:not([colspan]):nth-child(2) {
@@ -9347,10 +9481,10 @@ td .badge-tag {
 
   /* ------------------------------------------------------------------
      3. MASTER INVENTORY (#table-master-inventory) FREEZE PANES (COLS 1-4)
-     Col 1: SR (45px)
+     Col 1: SR (58px)
      Col 2: STYLE CODE (135px)
-     Col 3: CATEGORY (85px)
-     Col 4: CUT QTY (85px) -> Total frozen width = 350px
+     Col 3: CATEGORY (110px)
+     Col 4: CUT QTY (100px) -> Total frozen width = 403px
      Header colors stay strictly as default:
      - Group Header: var(--table-group-bg) / var(--table-group-text)
      - Column Headers: var(--table-col-header-bg) / var(--table-col-header-text)
@@ -9358,7 +9492,7 @@ td .badge-tag {
   #table-master-inventory {
     border-collapse: separate !important;
     border-spacing: 0 !important;
-    min-width: 1350px;
+    min-width: 1403px;
   }
 
   /* Group Header (Row 1): STYLE INFORMATION (colspan="4") */
@@ -9367,9 +9501,9 @@ td .badge-tag {
     left: 0 !important;
     top: 0 !important;
     z-index: 35 !important;
-    width: 350px !important;
-    min-width: 350px !important;
-    max-width: 350px !important;
+    width: 403px !important;
+    min-width: 403px !important;
+    max-width: 403px !important;
     background-color: var(--table-group-bg) !important;
     color: var(--table-group-text) !important;
     border-right: 2px solid var(--table-border) !important;
@@ -9382,45 +9516,53 @@ td .badge-tag {
     left: 0 !important;
     top: 27px !important;
     z-index: 34 !important;
-    width: 45px !important;
-    min-width: 45px !important;
-    max-width: 45px !important;
+    width: 58px !important;
+    min-width: 58px !important;
+    max-width: 58px !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
     background-color: var(--table-col-header-bg) !important;
     color: var(--table-col-header-text) !important;
   }
 
   #table-master-inventory thead tr.column-header th:nth-child(2) {
     position: sticky !important;
-    left: 45px !important;
+    left: 58px !important;
     top: 27px !important;
     z-index: 34 !important;
     width: 135px !important;
     min-width: 135px !important;
     max-width: 135px !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
     background-color: var(--table-col-header-bg) !important;
     color: var(--table-col-header-text) !important;
   }
 
   #table-master-inventory thead tr.column-header th:nth-child(3) {
     position: sticky !important;
-    left: 180px !important;
+    left: 193px !important;
     top: 27px !important;
     z-index: 34 !important;
-    width: 85px !important;
-    min-width: 85px !important;
-    max-width: 85px !important;
+    width: 110px !important;
+    min-width: 110px !important;
+    max-width: 110px !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
     background-color: var(--table-col-header-bg) !important;
     color: var(--table-col-header-text) !important;
   }
 
   #table-master-inventory thead tr.column-header th:nth-child(4) {
     position: sticky !important;
-    left: 265px !important;
+    left: 303px !important;
     top: 27px !important;
     z-index: 34 !important;
-    width: 85px !important;
-    min-width: 85px !important;
-    max-width: 85px !important;
+    width: 100px !important;
+    min-width: 100px !important;
+    max-width: 100px !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
     background-color: var(--table-col-header-bg) !important;
     color: var(--table-col-header-text) !important;
     border-right: 2px solid var(--table-border) !important;
@@ -9432,39 +9574,43 @@ td .badge-tag {
     position: sticky !important;
     left: 0 !important;
     z-index: 10 !important;
-    width: 45px !important;
-    min-width: 45px !important;
-    max-width: 45px !important;
+    width: 58px !important;
+    min-width: 58px !important;
+    max-width: 58px !important;
+    box-sizing: border-box !important;
     background-color: var(--bg-card, #111827) !important;
   }
 
   #table-master-inventory tbody td:not([colspan]):nth-child(2) {
     position: sticky !important;
-    left: 45px !important;
+    left: 58px !important;
     z-index: 10 !important;
     width: 135px !important;
     min-width: 135px !important;
     max-width: 135px !important;
+    box-sizing: border-box !important;
     background-color: var(--bg-card, #111827) !important;
   }
 
   #table-master-inventory tbody td:not([colspan]):nth-child(3) {
     position: sticky !important;
-    left: 180px !important;
+    left: 193px !important;
     z-index: 10 !important;
-    width: 85px !important;
-    min-width: 85px !important;
-    max-width: 85px !important;
+    width: 110px !important;
+    min-width: 110px !important;
+    max-width: 110px !important;
+    box-sizing: border-box !important;
     background-color: var(--bg-card, #111827) !important;
   }
 
   #table-master-inventory tbody td:not([colspan]):nth-child(4) {
     position: sticky !important;
-    left: 265px !important;
+    left: 303px !important;
     z-index: 10 !important;
-    width: 85px !important;
-    min-width: 85px !important;
-    max-width: 85px !important;
+    width: 100px !important;
+    min-width: 100px !important;
+    max-width: 100px !important;
+    box-sizing: border-box !important;
     background-color: var(--bg-card, #111827) !important;
     border-right: 2px solid var(--table-border) !important;
     box-shadow: 4px 0 8px -2px rgba(0, 0, 0, 0.25) !important;
@@ -11777,4 +11923,39 @@ body.is-printing-parcha .app-footer {
 
 .s360-print-table tr {
   page-break-inside: avoid;
+}
+
+/* Active Column Filters Clear Pill (Excel-style multi-column indicator) */
+.btn-clear-col-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 26px;
+  padding: 0 0.6rem;
+  border-radius: 999px;
+  border: 1px solid #10b981;
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+  font-size: 0.71rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.btn-clear-col-filters:hover {
+  background: #10b981;
+  color: #ffffff;
+}
+
+.th-filter-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  max-width: 100%;
+}
+
+.th-excel-filter-btn {
+  flex-shrink: 0;
 }

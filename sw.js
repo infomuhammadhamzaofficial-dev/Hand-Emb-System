@@ -2,7 +2,7 @@
 // Hamza Flow - Service Worker for PWA (Offline-First & Resilient)
 // ====================================================================
 
-const CACHE_NAME = 'craftflow-cache-v105';
+const CACHE_NAME = 'craftflow-cache-v109';
 const STATIC_ASSETS = [
   './',
   './index.html',

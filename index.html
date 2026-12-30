@@ -33,7 +33,7 @@
   <title>Hamza Flow - Hand Embroidery Production & Inventory SaaS</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=105">
+  <link rel="stylesheet" href="style.css?v=109">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="shortcut icon" href="icon-192.png">
 </head>
@@ -168,15 +168,18 @@
       <div class="header-actions">
         <!-- Global Undo / Redo Controls -->
         <div class="undo-redo-group" id="undo-redo-group" role="group" aria-label="Undo and Redo actions">
-          <button class="btn btn-undo-redo" id="btn-global-undo" type="button" title="Undo last change (Ctrl+Z)" disabled>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; display: block;">
+          <button class="btn btn-undo-redo" id="btn-global-undo" type="button" title="Undo last change (Ctrl+Z)"
+            disabled>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+              stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; display: block;">
               <path d="M9 14 4 9l5-5"></path>
               <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"></path>
             </svg>
             <span class="undo-redo-label">Undo</span>
           </button>
           <button class="btn btn-undo-redo" id="btn-global-redo" type="button" title="Redo change (Ctrl+Y)" disabled>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; display: block;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+              stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; display: block;">
               <path d="m15 14 5-5-5-5"></path>
               <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"></path>
             </svg>
@@ -185,8 +188,10 @@
         </div>
 
         <!-- Floating Calculator Icon Button (Ctrl+Q) -->
-        <button class="btn btn-secondary btn-calc-header" id="btn-toggle-calculator" type="button" title="Open / Close Calculator (Ctrl+Q)" aria-expanded="false" aria-controls="floating-calculator-window">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; display: block;">
+        <button class="btn btn-secondary btn-calc-header" id="btn-toggle-calculator" type="button"
+          title="Open / Close Calculator (Ctrl+Q)" aria-expanded="false" aria-controls="floating-calculator-window">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+            stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; display: block;">
             <rect x="4" y="2" width="16" height="20" rx="2"></rect>
             <line x1="8" y1="6" x2="16" y2="6"></line>
             <line x1="8" y1="10" x2="8.01" y2="10"></line>
@@ -350,6 +355,12 @@
           </button>
         </div>
 
+        <!-- Mobile-Only Compact Avatar Button (Opens Drawer with Profile, Users, Theme, Calculator & Logout) -->
+        <button type="button" class="btn-mobile-profile-menu" id="btn-mobile-profile-menu"
+          title="Open Menu (Profile, Users, Theme & Logout)" aria-label="Open Menu and Profile">
+          <span class="user-avatar-badge" id="mobile-header-user-initials">AG</span>
+        </button>
+
         <!-- New Entry Button -->
         <button class="btn btn-primary btn-new-entry" id="btn-open-new-entry">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -375,7 +386,8 @@
             <span class="tab-label">Dashboard</span>
           </button>
 
-          <button class="nav-tab-btn" data-tab="style-lookup" id="nav-btn-style-lookup" title="Style 360° — Complete Style History & Audit">
+          <button class="nav-tab-btn" data-tab="style-lookup" id="nav-btn-style-lookup"
+            title="Style 360° — Complete Style History & Audit">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <circle cx="11" cy="11" r="7"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -702,6 +714,18 @@
           <div class="mobile-user-name" id="mobile-drawer-username">Amir Ghouri</div>
           <div class="mobile-user-role" id="mobile-drawer-role">Admin</div>
         </div>
+      </div>
+      <div class="mobile-drawer-actions-row">
+        <button type="button" class="mobile-drawer-action-btn" id="mobile-btn-open-calc" title="Open Calculator">
+          <span>🧮</span><span>Calc</span>
+        </button>
+        <button type="button" class="mobile-drawer-action-btn is-hidden" id="mobile-btn-open-users" title="Manage Users"
+          style="display: none;">
+          <span>👥</span><span>Users</span>
+        </button>
+        <button type="button" class="mobile-drawer-action-btn is-danger" id="mobile-btn-user-logout" title="Log Out">
+          <span>🚪</span><span>Logout</span>
+        </button>
       </div>
     </div>
   </aside>
@@ -1050,7 +1074,8 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="text" id="master-search-input" placeholder="Search Style Code(s), Challan (comma for multi)...">
+            <input type="text" id="master-search-input"
+              placeholder="Search Style Code(s), Challan (comma for multi)...">
           </div>
           <button type="button" class="btn-multi-style-trigger" data-table="master" data-input="master-search-input"
             title="Ek saath multiple styles filter karein (Checklist ya Paste)">
@@ -1146,17 +1171,17 @@
             <thead>
               <!-- Group Header Row matching Excel Layout -->
               <tr class="group-header">
-                <th colspan="4" style="width: 350px; min-width: 350px; text-align: center;">STYLE INFORMATION</th>
+                <th colspan="4" style="width: 403px; min-width: 403px; text-align: center;">STYLE INFORMATION</th>
                 <th colspan="4" class="rec-section">RECEIVING SECTION</th>
                 <th colspan="6" class="dis-section">DISPATCH SECTION</th>
                 <th>ACTIONS</th>
               </tr>
               <!-- Column Header Row -->
               <tr class="column-header">
-                <th style="width: 45px; min-width: 45px; text-align: center;">SR</th>
+                <th style="width: 58px; min-width: 58px; text-align: center;">SR</th>
                 <th style="width: 135px; min-width: 135px; text-align: left;">STYLE CODE</th>
-                <th style="width: 85px; min-width: 85px; text-align: center;">CATEGORY</th>
-                <th style="width: 85px; min-width: 85px; text-align: center;">CUT QTY</th>
+                <th style="width: 110px; min-width: 110px; text-align: center;">CATEGORY</th>
+                <th style="width: 100px; min-width: 100px; text-align: center;">CUT QTY</th>
 
                 <!-- Receiving Section Columns -->
                 <th class="rec-section">RECEIVED QTY</th>
@@ -1557,7 +1582,8 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="text" id="ds-search-input" placeholder="Search Style No(s), Challan #, Remarks (comma for multi)...">
+            <input type="text" id="ds-search-input"
+              placeholder="Search Style No(s), Challan #, Remarks (comma for multi)...">
           </div>
           <button type="button" class="btn-multi-style-trigger" data-table="designer" data-input="ds-search-input"
             title="Ek saath multiple styles filter karein (Checklist ya Paste)">
@@ -1976,7 +2002,8 @@
                 title="Switch between dropdown and typing period name" style="display: none;">
                 ✏️ Type Period
               </button>
-              <span id="dist-period-lock-badge" class="badge-tag rose inline" style="display: none; font-size: 0.72rem; font-weight: 800;">
+              <span id="dist-period-lock-badge" class="badge-tag rose inline"
+                style="display: none; font-size: 0.72rem; font-weight: 800;">
                 🔒 Sheet Locked
               </span>
             </div>
@@ -2076,8 +2103,8 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="text" id="search-dist-input" placeholder="Search Style Code(s), Contractor, Floor (comma for multi)..."
-              autocomplete="off">
+            <input type="text" id="search-dist-input"
+              placeholder="Search Style Code(s), Contractor, Floor (comma for multi)..." autocomplete="off">
           </div>
           <button type="button" class="btn-multi-style-trigger" data-table="distribution" data-input="search-dist-input"
             title="Ek saath multiple styles filter karein (Checklist ya Paste)">
@@ -2183,12 +2210,14 @@
     <section id="pending-styles-view" class="tab-view" role="region" aria-label="Pending Styles" aria-hidden="true">
       <div class="view-toolbar">
         <div>
-          <h2 style="font-size: 1.25rem; font-weight: 800; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <h2
+            style="font-size: 1.25rem; font-weight: 800; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
             <span>⏳ Pending Styles &amp; Zero-Challan Tracker</span>
             <span class="badge-tag inline" id="ps-kpi-count-badge">0 Pending</span>
           </h2>
           <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">
-            Distribute huai styles jinki abhi receiving nahi hui, ya jo receive ho chukay hain lekin ek bhi pcs stock challan nahi hua — aur manual styles bhi add karein.
+            Distribute huai styles jinki abhi receiving nahi hui, ya jo receive ho chukay hain lekin ek bhi pcs stock
+            challan nahi hua — aur manual styles bhi add karein.
           </p>
         </div>
 
@@ -2197,7 +2226,8 @@
             ⏳ + Add Manual Style
           </button>
 
-          <button class="btn btn-secondary btn-sm" id="btn-print-pending-styles" title="Open Print Studio for Pending Styles Sheet">
+          <button class="btn btn-secondary btn-sm" id="btn-print-pending-styles"
+            title="Open Print Studio for Pending Styles Sheet">
             🖨️ Print Sheet
           </button>
 
@@ -2245,7 +2275,8 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="text" id="ps-search-input" placeholder="Search Style Code(s), Contractor, Remarks (comma for multi)..." autocomplete="off">
+            <input type="text" id="ps-search-input"
+              placeholder="Search Style Code(s), Contractor, Remarks (comma for multi)..." autocomplete="off">
           </div>
           <button type="button" class="btn-multi-style-trigger" data-table="pending_styles" data-input="ps-search-input"
             title="Ek saath multiple styles filter karein (Checklist ya Paste)">
@@ -2291,9 +2322,11 @@
       <!-- Table Quick Navigation & Scroll Controls -->
       <div class="table-scroll-toolbar">
         <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-          <span style="font-size: 0.775rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.45rem;">
+          <span
+            style="font-size: 0.775rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.45rem;">
             <span style="color: var(--primary); font-size: 1rem;">↔️</span>
-            <span><strong>Horizontal Scroll:</strong> Use horizontal scrollbar below or side buttons to view columns</span>
+            <span><strong>Horizontal Scroll:</strong> Use horizontal scrollbar below or side buttons to view
+              columns</span>
           </span>
           <span id="ps-records-badge" class="table-records-badge">Showing all 0 records</span>
         </div>
@@ -2376,7 +2409,8 @@
                 title="Switch between dropdown and typing period name" style="padding: 4px 8px; font-size: 0.75rem;">
                 ✏️ Type Period
               </button>
-              <span id="payment-period-lock-badge" class="badge-tag rose inline" style="display: none; font-size: 0.72rem; font-weight: 800;">
+              <span id="payment-period-lock-badge" class="badge-tag rose inline"
+                style="display: none; font-size: 0.72rem; font-weight: 800;">
                 🔒 Sheet Locked
               </span>
             </div>
@@ -2734,7 +2768,8 @@
                 HAND EMBROIDERY WAGES &amp; COMMISSION SHEET
               </h2>
               <p id="wages-hero-subtitle" style="margin: 2px 0 0 0; font-size: 0.78rem; color: var(--text-muted);">
-                Time-period contractor sheets • Joint style splitting (2–6 contractors) • Custom Contractor &amp; Head Commission % per Period
+                Time-period contractor sheets • Joint style splitting (2–6 contractors) • Custom Contractor &amp; Head
+                Commission % per Period
               </p>
             </div>
           </div>
@@ -2829,21 +2864,25 @@
           <div class="wages-period-comm-panel" id="wages-period-comm-panel" style="display: none;">
             <div class="wages-period-comm-header">
               <span id="wages-comm-panel-label">⚙️ Commission Split</span>
-              <span class="badge-tag amber inline" id="wages-comm-mixed-badge" style="display: none; font-size: 0.65rem;">
+              <span class="badge-tag amber inline" id="wages-comm-mixed-badge"
+                style="display: none; font-size: 0.65rem;">
                 ⚠️ Rows mein alag % hai — Apply se sab ek ho jayengi
               </span>
             </div>
             <div class="wages-period-comm-inputs">
               <label class="wages-comm-field">
                 <span>Cont %</span>
-                <input type="number" id="wages-period-cont-pct" class="app-input wages-comm-pct-input" min="0" max="100" step="any" value="60">
+                <input type="number" id="wages-period-cont-pct" class="app-input wages-comm-pct-input" min="0" max="100"
+                  step="any" value="60">
               </label>
               <span class="wages-comm-slash">/</span>
               <label class="wages-comm-field">
                 <span>Head %</span>
-                <input type="number" id="wages-period-head-pct" class="app-input wages-comm-pct-input" min="0" max="100" step="any" value="40">
+                <input type="number" id="wages-period-head-pct" class="app-input wages-comm-pct-input" min="0" max="100"
+                  step="any" value="40">
               </label>
-              <button type="button" class="btn btn-primary btn-xs" id="btn-apply-wages-period-comm" style="font-weight: 800; height: 32px; padding: 0 0.75rem;">
+              <button type="button" class="btn btn-primary btn-xs" id="btn-apply-wages-period-comm"
+                style="font-weight: 800; height: 32px; padding: 0 0.75rem;">
                 ✓ Apply to Period
               </button>
             </div>
@@ -2865,7 +2904,8 @@
           <div class="wages-kpi-box">
             <span class="wages-kpi-label" id="wages-kpi-comm-label">COMMISSION (TOTAL / 60%)</span>
             <strong class="wages-kpi-val" id="wages-kpi-comm-total">Rs. 0</strong>
-            <span class="wages-kpi-sub"><span id="wages-kpi-comm-pct-sub">60% Cont:</span> <span id="wages-kpi-comm60">Rs. 0</span></span>
+            <span class="wages-kpi-sub"><span id="wages-kpi-comm-pct-sub">60% Cont:</span> <span
+                id="wages-kpi-comm60">Rs. 0</span></span>
           </div>
           <div class="wages-kpi-box highlight-primary">
             <span class="wages-kpi-label">NET PAYABLE (AFTER ADV)</span>
@@ -2907,12 +2947,14 @@
     <section id="style-lookup-view" class="tab-view" role="region" aria-label="Style 360° History" aria-hidden="true">
       <div class="view-toolbar s360-toolbar">
         <div>
-          <h2 style="font-size: 1.25rem; font-weight: 800; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <h2
+            style="font-size: 1.25rem; font-weight: 800; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
             <span>🔎 Style 360° — Complete Style History</span>
             <span class="badge-tag inline" id="s360-status-badge" style="display: none;">Ready</span>
           </h2>
           <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">
-            Style Code aur Category enter karein — Distribution, Rates, Cut Qty, Receiving &amp; Dispatch Challans, Payment History, Wages &amp; Split, Designer Pcs, aur Pending / Daily Status ek hi jagah dekhein.
+            Style Code aur Category enter karein — Distribution, Rates, Cut Qty, Receiving &amp; Dispatch Challans,
+            Payment History, Wages &amp; Split, Designer Pcs, aur Pending / Daily Status ek hi jagah dekhein.
           </p>
         </div>
 
@@ -2935,9 +2977,8 @@
         <div class="s360-search-grid">
           <div class="form-group" style="margin-bottom: 0;">
             <label for="s360-style-input" class="s360-label">1. Style Code *</label>
-            <input type="text" id="s360-style-input" class="app-input s360-style-input"
-              list="s360-styles-datalist" placeholder="Type or select style (e.g. JLS-27-046, JST-27-2003...)"
-              autocomplete="off">
+            <input type="text" id="s360-style-input" class="app-input s360-style-input" list="s360-styles-datalist"
+              placeholder="Type or select style (e.g. JLS-27-046, JST-27-2003...)" autocomplete="off">
             <datalist id="s360-styles-datalist"></datalist>
           </div>
 
@@ -2954,7 +2995,8 @@
           </div>
 
           <div class="form-group s360-search-btn-wrap" style="margin-bottom: 0;">
-            <button type="button" class="btn btn-primary" id="btn-s360-search" style="height: 42px; width: 100%; font-weight: 800;">
+            <button type="button" class="btn btn-primary" id="btn-s360-search"
+              style="height: 42px; width: 100%; font-weight: 800;">
               🔎 View Full Details
             </button>
           </div>
@@ -3856,7 +3898,8 @@
             </div>
 
             <div class="form-group">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; gap: 0.4rem;">
+              <div
+                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; gap: 0.4rem;">
                 <label for="ps-entry-remarks" style="margin-bottom: 0;">Remarks:</label>
                 <div style="display: flex; gap: 0.3rem; flex-wrap: wrap;">
                   <button type="button" class="btn btn-secondary btn-xs"
@@ -4374,7 +4417,8 @@
           <div id="sheet-setup-edit-banner"
             style="display: none; margin-bottom: 0.85rem; padding: 0.55rem 0.75rem; border-radius: var(--radius-sm); background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.78rem;">
             <span id="sheet-setup-edit-label" style="font-weight: 700; color: #0284c7;">Editing Existing Sheet</span>
-            <button type="button" class="btn btn-secondary btn-xs" onclick="resetPaymentSheetSetupToNew()">＋ New Sheet</button>
+            <button type="button" class="btn btn-secondary btn-xs" onclick="resetPaymentSheetSetupToNew()">＋ New
+              Sheet</button>
           </div>
           <div class="form-grid-2">
             <div class="form-group">
@@ -4537,8 +4581,10 @@
 
           <div id="payment-placement-bar" class="payment-placement-box" style="display: none;">
             <span id="payment-placement-hint" style="font-size: 0.76rem; font-weight: 700; color: #10b981;"></span>
-            <label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.74rem; font-weight: 700; cursor: pointer; margin: 0;">
-              <input type="checkbox" id="payment-keep-contractor" style="width: 14px; height: 14px; accent-color: #10b981;">
+            <label
+              style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.74rem; font-weight: 700; cursor: pointer; margin: 0;">
+              <input type="checkbox" id="payment-keep-contractor"
+                style="width: 14px; height: 14px; accent-color: #10b981;">
               <span>Keep Contractor</span>
             </label>
           </div>
@@ -5000,7 +5046,8 @@
                 *:</label>
               <input type="date" class="app-input" id="dist-entry-date" required>
               <input type="hidden" id="dist-entry-period" value="">
-              <small id="dist-entry-sheet-label" style="display: none; color: var(--primary); font-size: 0.72rem; font-weight: 700; margin-top: 3px;"></small>
+              <small id="dist-entry-sheet-label"
+                style="display: none; color: var(--primary); font-size: 0.72rem; font-weight: 700; margin-top: 3px;"></small>
             </div>
             <div class="form-group">
               <label for="dist-entry-sr">SR NO:</label>
@@ -5079,14 +5126,16 @@
           </div>
         </div>
 
-        <div class="modal-footer" style="justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+        <div class="modal-footer"
+          style="justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
           <span id="dist-modal-saved-badge"
             style="display: none; font-size: 0.78rem; font-weight: 700; color: #10b981;"></span>
           <div style="display: flex; gap: 0.5rem; margin-left: auto; flex-wrap: wrap;">
             <button type="button" class="btn btn-secondary" id="btn-cancel-dist-entry"
               onclick="closeModal('modal-distribution-entry')">Cancel</button>
             <button type="button" class="btn btn-secondary" id="btn-save-dist-close"
-              style="font-weight: 700; background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.4); color: #10b981;">✓ Save &amp; Close</button>
+              style="font-weight: 700; background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.4); color: #10b981;">✓
+              Save &amp; Close</button>
             <button type="submit" class="btn btn-primary" id="btn-save-dist-entry">✓ Save &amp; Add Next</button>
           </div>
         </div>
@@ -5116,7 +5165,8 @@
           <div id="dist-setup-edit-banner"
             style="display: none; margin-bottom: 0.85rem; padding: 0.55rem 0.75rem; border-radius: var(--radius-sm); background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.78rem;">
             <span id="dist-setup-edit-label" style="font-weight: 700; color: #0284c7;">Editing Existing Sheet</span>
-            <button type="button" class="btn btn-secondary btn-xs" onclick="resetDistSetupFormToNew()">＋ New Sheet</button>
+            <button type="button" class="btn btn-secondary btn-xs" onclick="resetDistSetupFormToNew()">＋ New
+              Sheet</button>
           </div>
           <div class="form-grid-2">
             <div class="form-group">
@@ -5135,8 +5185,8 @@
 
           <div class="form-group">
             <label for="dist-setup-name">Sheet Name / Date 🏷️ *:</label>
-            <input type="text" class="app-input" id="dist-setup-name" required placeholder="e.g. 21-Nov-2026 or Lot 1 Dec"
-              style="font-weight: 700; font-family: var(--font-mono);">
+            <input type="text" class="app-input" id="dist-setup-name" required
+              placeholder="e.g. 21-Nov-2026 or Lot 1 Dec" style="font-weight: 700; font-family: var(--font-mono);">
             <small style="font-size: 0.725rem; color: var(--text-muted); margin-top: 2px;">
               Auto-fills from date above, or type any custom Sheet Name (e.g. Lot 1 Dec).
             </small>
@@ -5285,7 +5335,8 @@
             </div>
 
             <!-- Width Fit & Signature Toggles (Visible without scrolling) -->
-            <div style="display: flex; flex-direction: column; gap: 0.35rem; padding: 0.45rem 0.55rem; margin-bottom: 0.55rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+            <div
+              style="display: flex; flex-direction: column; gap: 0.35rem; padding: 0.45rem 0.55rem; margin-bottom: 0.55rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
               <label
                 style="display: flex; align-items: center; gap: 0.45rem; font-size: 0.775rem; font-weight: 700; cursor: pointer;">
                 <input type="checkbox" id="print-auto-fit-toggle" checked>
@@ -5359,7 +5410,8 @@
             <div
               style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.55rem; margin-bottom: 0.55rem;">
               <label
-                style="font-size: 0.725rem; font-weight: 700; color: #10b981; text-transform: uppercase; margin-bottom: 0.4rem; display: block;">Data Row
+                style="font-size: 0.725rem; font-weight: 700; color: #10b981; text-transform: uppercase; margin-bottom: 0.4rem; display: block;">Data
+                Row
                 Height & Font Size:</label>
 
               <!-- Data Row Height -->
@@ -5997,18 +6049,22 @@
       <div class="modal-header"
         style="background: var(--bg-card-hover); border-bottom: 1.5px solid var(--border-color); padding: 0.85rem 1.2rem;">
         <div>
-          <h2 id="multi-style-modal-title" style="font-size: 1.08rem; font-weight: 800; margin: 0;">🎯 Multi-Style Filter</h2>
+          <h2 id="multi-style-modal-title" style="font-size: 1.08rem; font-weight: 800; margin: 0;">🎯 Multi-Style
+            Filter</h2>
           <p id="multi-style-modal-subtitle" style="font-size: 0.76rem; color: var(--text-muted); margin: 2px 0 0 0;">
-            Ek saath multiple styles select karein ya paste karein, table filter karein aur detailed WhatsApp image copy karein.
+            Ek saath multiple styles select karein ya paste karein, table filter karein aur detailed WhatsApp image copy
+            karein.
           </p>
         </div>
         <button type="button" class="btn btn-secondary btn-icon"
           onclick="closeModal('modal-multi-style-filter')">✕</button>
       </div>
 
-      <div class="modal-body" style="padding: 0.95rem 1.2rem; display: flex; flex-direction: column; gap: 0.75rem; overflow-y: auto;">
+      <div class="modal-body"
+        style="padding: 0.95rem 1.2rem; display: flex; flex-direction: column; gap: 0.75rem; overflow-y: auto;">
         <div class="form-group" style="margin-bottom: 0;">
-          <label for="multi-style-paste-input" style="font-weight: 700; font-size: 0.8rem; display: flex; justify-content: space-between;">
+          <label for="multi-style-paste-input"
+            style="font-weight: 700; font-size: 0.8rem; display: flex; justify-content: space-between;">
             <span>✍️ Style Codes Paste / Type Karein (Comma ya New Line se alag):</span>
             <span id="multi-style-selected-count" class="badge-tag inline" style="font-size: 0.72rem;">0 selected</span>
           </label>
@@ -6019,12 +6075,16 @@
 
         <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
           <input type="text" class="app-input" id="multi-style-picker-search"
-            placeholder="🔍 Search style / contractor / category in list..." style="flex: 1; min-width: 190px; height: 34px;">
-          <label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.76rem; font-weight: 700; cursor: pointer;">
-            <input type="checkbox" id="multi-style-selected-only" style="accent-color: #10b981; width: 15px; height: 15px;">
+            placeholder="🔍 Search style / contractor / category in list..."
+            style="flex: 1; min-width: 190px; height: 34px;">
+          <label
+            style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.76rem; font-weight: 700; cursor: pointer;">
+            <input type="checkbox" id="multi-style-selected-only"
+              style="accent-color: #10b981; width: 15px; height: 15px;">
             <span>Selected Only</span>
           </label>
-          <button type="button" class="btn btn-secondary btn-xs" id="btn-multi-style-select-visible">✓ Select Visible</button>
+          <button type="button" class="btn btn-secondary btn-xs" id="btn-multi-style-select-visible">✓ Select
+            Visible</button>
           <button type="button" class="btn btn-secondary btn-xs" id="btn-multi-style-uncheck-all">✕ Uncheck All</button>
         </div>
 
@@ -6039,7 +6099,8 @@
           ✕ Clear Table Filter
         </button>
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-left: auto;">
-          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-multi-style-filter')">Cancel</button>
+          <button type="button" class="btn btn-secondary"
+            onclick="closeModal('modal-multi-style-filter')">Cancel</button>
           <button type="button" class="btn btn-primary" id="btn-multi-style-apply" style="font-weight: 700;">
             🎯 Apply Filter
           </button>
@@ -6613,8 +6674,8 @@
             </div>
             <div class="form-group">
               <label for="wages-entry-style">Style Code *</label>
-              <input type="text" class="app-input" id="wages-entry-style" list="audit-styles-datalist" autocomplete="off"
-                required placeholder="E.G. JLS-26-857">
+              <input type="text" class="app-input" id="wages-entry-style" list="audit-styles-datalist"
+                autocomplete="off" required placeholder="E.G. JLS-26-857">
             </div>
             <div class="form-group">
               <label for="wages-entry-category">Category *</label>
@@ -6774,7 +6835,8 @@
   <div id="print-studio-paper-root" class="print-studio-paper-root" style="display: none;"></div>
 
   <!-- Draggable Floating Calculator Window (Ctrl+Q) -->
-  <div id="floating-calculator-window" class="floating-calc-window" role="dialog" aria-label="Production Calculator" aria-hidden="true" tabindex="-1" style="display: none;">
+  <div id="floating-calculator-window" class="floating-calc-window" role="dialog" aria-label="Production Calculator"
+    aria-hidden="true" tabindex="-1" style="display: none;">
     <div id="calc-drag-handle" class="floating-calc-header" title="Drag to move calculator anywhere">
       <div class="floating-calc-title">
         <span>🧮 Calculator</span>
@@ -6829,21 +6891,26 @@
   </div>
 
   <!-- Style 360° WhatsApp Image Preview Modal -->
-  <div id="modal-style360-whatsapp" class="modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-label="Style 360 WhatsApp Image">
-    <div class="modal-card" style="max-width: 960px; width: 96vw; max-height: 92vh; display: flex; flex-direction: column;">
+  <div id="modal-style360-whatsapp" class="modal-backdrop" style="display: none;" role="dialog" aria-modal="true"
+    aria-label="Style 360 WhatsApp Image">
+    <div class="modal-card"
+      style="max-width: 960px; width: 96vw; max-height: 92vh; display: flex; flex-direction: column;">
       <div class="modal-header">
         <div>
           <h3 style="margin: 0; font-size: 1.05rem; font-weight: 800;">📸 Style 360° — WhatsApp Image</h3>
-          <p id="s360-wa-subtitle" style="margin: 2px 0 0; font-size: 0.78rem; color: var(--text-muted);">Ready to copy or download as PNG</p>
+          <p id="s360-wa-subtitle" style="margin: 2px 0 0; font-size: 0.78rem; color: var(--text-muted);">Ready to copy
+            or download as PNG</p>
         </div>
         <button type="button" class="btn btn-secondary btn-xs" id="btn-s360-wa-close">✕</button>
       </div>
       <div class="modal-body" style="overflow: auto; background: #0f172a; padding: 1rem; text-align: center; flex: 1;">
-        <canvas id="s360-whatsapp-canvas" style="max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.45);"></canvas>
+        <canvas id="s360-whatsapp-canvas"
+          style="max-width: 100%; height: auto; border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.45);"></canvas>
       </div>
       <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap;">
         <button type="button" class="btn btn-secondary btn-sm" id="btn-s360-wa-cancel">Close</button>
-        <button type="button" class="btn btn-success btn-sm" id="btn-s360-wa-copy" style="background: #10b981; border-color: #059669; color: #fff; font-weight: 700;">
+        <button type="button" class="btn btn-success btn-sm" id="btn-s360-wa-copy"
+          style="background: #10b981; border-color: #059669; color: #fff; font-weight: 700;">
           📋 Copy Image
         </button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-s360-wa-download" style="font-weight: 700;">
@@ -6854,13 +6921,15 @@
   </div>
 
   <!-- Excel-Style Remarks Filter Popover (Shared across all tables with Remarks) -->
-  <div id="excel-remarks-filter-popover" class="excel-remarks-popover" role="dialog" aria-label="Filter Remarks" style="display: none;">
+  <div id="excel-remarks-filter-popover" class="excel-remarks-popover" role="dialog" aria-label="Filter Remarks"
+    style="display: none;">
     <div class="erf-header">
       <span class="erf-title" id="erf-title">Filter Remarks</span>
       <button type="button" class="erf-close-btn" id="erf-btn-close" title="Close" aria-label="Close">✕</button>
     </div>
     <div class="erf-search-wrap">
-      <input type="text" id="erf-search-input" class="erf-search-input" placeholder="Search remarks..." autocomplete="off">
+      <input type="text" id="erf-search-input" class="erf-search-input" placeholder="Search remarks..."
+        autocomplete="off">
     </div>
     <label class="erf-select-all-row">
       <input type="checkbox" id="erf-select-all">
@@ -6881,13 +6950,13 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- Scripts -->
-  <script src="data.js?v=105"></script>
-  <script src="db.js?v=105"></script>
-  <script src="app.js?v=105"></script>
+  <script src="data.js?v=109"></script>
+  <script src="db.js?v=109"></script>
+  <script src="app.js?v=109"></script>
   <script>
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=105').catch(err => {
+        navigator.serviceWorker.register('./sw.js?v=109').catch(err => {
           console.log('SW registration note:', err.message);
         });
       });
